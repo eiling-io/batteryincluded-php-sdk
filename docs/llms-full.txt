@@ -32,6 +32,11 @@ $apiClient = new ApiClient(
 );
 ```
 
+The client forwards the user agent of the visitor on every request (BatteryIncluded uses it for its analytics):
+`$_SERVER['HTTP_USER_AGENT']` by default, the SDK and PHP version on the cli. Where `$_SERVER` does not describe the visitor (PSR-7, Swoole, RoadRunner, FrankenPHP
+workers, queue jobs) call `$apiClient->setUserAgent($request->getHeaderLine('User-Agent'))` at the start of every
+request; `null` returns to the detection. The SDK version is always sent as `X-BI-SDK`.
+
 Every service takes this client. Every response has `isSuccessful()`, `getStatusCode()`, `getBody()` (decoded array,
 `[]` on errors), `getErrorMessage()` and `getRawResponse()`.
 

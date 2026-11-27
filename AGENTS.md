@@ -52,7 +52,9 @@ Do not move the secrets back to repository secrets.
   working on 8.2/8.3. Never replace `mb_trim()` by `trim()`.
 - `phpunit.xml` requires coverage metadata: every test class needs `#[CoversClass]`/`#[UsesClass]` (or
   `#[CoversNothing]`) for each `src/` class it touches.
-- Keep `docs/` and `docs/llms-full.txt` in sync with public API changes.
+- **Check every change for docs relevance** (decision): not only public API changes, also changed behaviour, defaults,
+  headers sent to the api, error handling or requirements. If it is relevant, update `docs/` in English **and** German
+  and `docs/llms-full.txt` in the same change; if not, no docs edit is needed.
 - **Docs are always written in English and German.** Every page exists twice: `docs/<page>.md` (`lang: en`) and
   `docs/de/<page>.md` (`lang: de`, same `permalink` and `nav_order`). Never add, change or remove a page in one language
   only, update both in the same commit. Code blocks are identical, only the text is translated (German with "du").

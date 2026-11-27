@@ -39,7 +39,9 @@ All notable changes of the SDK. The project follows [semantic versioning](https:
 - Availability scope as last argument of `recommendByIdentifier()` and `recommendByIdentifiers()`.
 - `Response::isSuccessful()` and `Response::getErrorMessage()`.
 - Exceptions `BatteryIncludedException`, `NetworkException` and `InvalidDocumentException`.
-- `CurlHttpClient` timeouts and compressed responses, a `User-Agent` with the SDK and PHP version on every request.
+- `CurlHttpClient` timeouts and compressed responses, a `User-Agent` on every request: the one of the visitor
+  (`$_SERVER['HTTP_USER_AGENT']` or `ApiClient::setUserAgent()`), otherwise the SDK and PHP version. The header
+  `X-BI-SDK` always carries the SDK and PHP version.
 - Documentation at https://sdk.batteryincluded.eiling.io/ in English and German, `docs/llms-full.txt` for coding agents.
 
 ### Fixed

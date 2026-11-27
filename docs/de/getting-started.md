@@ -25,7 +25,8 @@ Polyfill für `mb_trim()` mit, das Composer automatisch lädt.
 ## API-Client erstellen {#creating-the-api-client}
 
 Jeder Service bekommt einen `ApiClient`. Er kennt die Basis-URL, die Collection und den API-Key und sendet jede Anfrage
-mit dem Header `X-BI-API-KEY` und einem `User-Agent` mit der Version von SDK und PHP.
+mit dem Header `X-BI-API-KEY`, dem [User-Agent](#user-agent) des Besuchers und der Version von SDK und PHP in
+`X-BI-SDK`.
 
 ```php
 use BatteryIncludedSdk\Client\ApiClient;
@@ -42,6 +43,38 @@ $apiClient = new ApiClient(
 {: .achtung }
 Der API-Key erlaubt Schreibzugriff auf deine Collection. Behalte ihn auf dem Server und lies ihn aus der Umgebung oder
 deinem Secret Store, gib ihn niemals an den Browser weiter.
+
+### User-Agent {#user-agent}
+
+Jede Anfrage für Suche, Vorschläge und Empfehlungen soll den User-Agent des Besuchers mitschicken, der sie ausgelöst
+hat. BatteryIncluded nutzt ihn für seine Auswertungen. Der `ApiClient` wählt den Header `User-Agent` in dieser
+Reihenfolge:
+
+1. der Wert, den du an `setUserAgent()` übergibst,
+2. `$_SERVER['HTTP_USER_AGENT']` des aktuellen Web-Requests,
+3. die Version von SDK und PHP (`batteryincluded-php-sdk/1.0.0 php/8.4.1`), z. B. bei Importen auf der CLI oder in
+   Cronjobs.
+
+In einem klassischen Setup mit PHP-FPM oder Apache greift Schritt 2 und du musst nichts tun. Rufe `setUserAgent()`
+überall dort auf, wo `$_SERVER` nicht den aktuellen Besucher beschreibt: PSR-7-Anwendungen, lang laufende Worker
+(Swoole, RoadRunner, FrankenPHP im Worker-Modus) oder ein Queue-Job, der im Auftrag eines Besuchers arbeitet.
+
+```php
+// Symfony / Laravel
+$apiClient->setUserAgent($request->headers->get('User-Agent'));
+
+// PSR-7
+$apiClient->setUserAgent($request->getHeaderLine('User-Agent'));
+```
+
+Der Wert gilt für alle folgenden Anfragen dieses Clients; `null` oder ein leerer String schalten zurück auf die
+Erkennung. Steuerzeichen werden entfernt, bevor der Header gesendet wird.
+
+{: .wichtig }
+Ein lang laufender Worker teilt sich einen `ApiClient` für viele Besucher. Rufe `setUserAgent()` am Anfang jedes
+Requests auf, sonst wird der User-Agent des vorherigen Besuchers gesendet.
+
+Der Header `X-BI-SDK` enthält immer die Version von SDK und PHP, unabhängig vom User-Agent.
 
 ### Timeouts {#timeouts}
 

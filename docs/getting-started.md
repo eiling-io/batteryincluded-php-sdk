@@ -25,7 +25,7 @@ polyfill for `mb_trim()`, which is loaded automatically by Composer.
 ## Creating the API client
 
 Every service receives an `ApiClient`. It holds the base url, the collection and the API key and sends each request
-with the `X-BI-API-KEY` header and a `User-Agent` naming the SDK and PHP version.
+with the `X-BI-API-KEY` header, the [user agent](#user-agent) of the visitor and the SDK and PHP version in `X-BI-SDK`.
 
 ```php
 use BatteryIncludedSdk\Client\ApiClient;
@@ -42,6 +42,36 @@ $apiClient = new ApiClient(
 {: .warning }
 The API key grants write access to your collection. Keep it on the server and read it from the environment or your
 secret store, never ship it to the browser.
+
+### User agent
+
+Every search, suggestion and recommendation request should carry the user agent of the visitor who triggered it.
+BatteryIncluded uses it for its analytics. The `ApiClient` picks the `User-Agent` header in this order:
+
+1. the value passed to `setUserAgent()`,
+2. `$_SERVER['HTTP_USER_AGENT']` of the current web request,
+3. the SDK and PHP version (`batteryincluded-php-sdk/1.0.0 php/8.4.1`), e.g. for imports on the cli or in cronjobs.
+
+In a classic PHP-FPM or Apache setup step 2 does the job and there is nothing to do. Call `setUserAgent()` wherever
+`$_SERVER` does not describe the current visitor: PSR-7 applications, long running workers (Swoole, RoadRunner,
+FrankenPHP worker mode) or a queue job that works on behalf of a visitor.
+
+```php
+// Symfony / Laravel
+$apiClient->setUserAgent($request->headers->get('User-Agent'));
+
+// PSR-7
+$apiClient->setUserAgent($request->getHeaderLine('User-Agent'));
+```
+
+The value applies to all following requests of this client; `null` or an empty string return to the detection. Control
+characters are removed before the header is sent.
+
+{: .important }
+A long running worker shares one `ApiClient` between many visitors. Call `setUserAgent()` at the start of every
+request, otherwise the user agent of the previous visitor is sent.
+
+The header `X-BI-SDK` always carries the SDK and PHP version, whatever the user agent is.
 
 ### Timeouts
 
