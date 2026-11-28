@@ -39,6 +39,7 @@ foreach ($result->getHits() as $hit) {
 | [Übersetzungen (i18n)](translations) | `addTranslation()`, `I18nResolver` |
 | [Verfügbarkeit](availability) | `setAvailability()`, `AvailabilityResolver` |
 | [Backend-Konfiguration](backend-configuration) | Filterbare Felder, Filter, Suggest-Felder, Relevanz |
+| [Portal-API](portal-api) | `PortalClient`, `SchemaService`, `ConfigService`, `SynonymService`, `ExtensionService` |
 | [Suche & Filter](search) | `BrowseService`, `BrowseSearchStruct`, `BrowseResponse`, Facetten, Extensions |
 | [Vorschläge](suggestions) | `SuggestService`, `SimilarSearchService`, `HighlightsService` |
 | [Empfehlungen](recommendations) | `RecommendationsService`, `CartRecommendationsService`, `PresetsService` |

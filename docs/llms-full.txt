@@ -167,9 +167,11 @@ foreach ($chunks as $index => $chunk) {
 Each call returns one result per document: `[['id' => 'PRODUCT-1002', 'success' => true], …]`. Check `success`.
 `null` fields are not sent; call `$dto->exportNullValues()` to clear fields with a partial update.
 
-## 6. Configure the BatteryIncluded portal (manual, after the first sync)
+## 6. Configure the BatteryIncluded portal (after the first sync)
 
-The SDK cannot do this. Tell the user to configure in https://portal.batteryincluded.io:
+Either the user configures it in https://portal.batteryincluded.io, or the integration does it with the portal API
+(below). The portal API needs the email and password of a portal user, the API key does not work; ask the user for a
+dedicated user and never use it in code that runs for shop visitors. In the portal:
 
 1. Integration → Schema: mark filter fields as **Filterable**, choose their **language**, enter **label** and **unit**.
    With translations, configure each locale (e.g. `_PRODUCT_i18n › en › properties › Color`). Save schema.
@@ -180,6 +182,44 @@ The SDK cannot do this. Tell the user to configure in https://portal.batteryincl
 4. Configuration → Relevance → Search: searched fields with priority and typo tolerance (0 for ean/ordernumber). Save.
 
 Without step 1 and 2 `getFacets()` is empty; without step 4 queries find nothing.
+
+The same four steps with the portal API (`BatteryIncludedSdk\Portal\`, payloads are DTOs from `Portal\Dto` named after
+https://api.batteryincluded.io/swagger/portal/json; arrays in that shape are accepted too). Reading methods return a
+`PortalResponse` with `getDto()` (one entry) or `getDtos()` (list), `null`/`[]` on errors; check `isSuccessful()`:
+
+```php
+use BatteryIncludedSdk\Client\CurlHttpClient;
+use BatteryIncludedSdk\Portal\ConfigService;
+use BatteryIncludedSdk\Portal\Dto\FacetConfigDto;
+use BatteryIncludedSdk\Portal\Dto\SchemaFieldDto;
+use BatteryIncludedSdk\Portal\Dto\SearchFieldDto;
+use BatteryIncludedSdk\Portal\Dto\SuggestConfigDto;
+use BatteryIncludedSdk\Portal\PortalClient;
+use BatteryIncludedSdk\Portal\SchemaService;
+
+$portalClient = new PortalClient(new CurlHttpClient(writeTimeout: 30.0), getenv('BATTERYINCLUDED_COLLECTION'));
+$portalClient->login(getenv('BI_PORTAL_EMAIL'), getenv('BI_PORTAL_PASSWORD')); // token valid 8 h: getToken()/setToken()
+
+(new SchemaService($portalClient))->updateFields([           // 1. one call for all fields: it re-creates fields whose
+    (new SchemaFieldDto('_PRODUCT.price'))->setFacet(true)->setSort(true)->setLabel('Price')->setUnit('€'), // index settings
+]);                                                          // change; the api may answer with the old schema for ~2 s
+$config = new ConfigService($portalClient);                  // updates send the complete configuration of their area
+$config->updateFacets([new FacetConfigDto('_PRODUCT.price', 1, FacetConfigDto::TYPE_RANGE)]);          // 2.
+$config->updateSuggest(new SuggestConfigDto(['id', '_PRODUCT.name'], ['_PRODUCT.name']));              // 3. suggest fields, completion fields
+$config->updateSearchFields([new SearchFieldDto('_PRODUCT.name', weight: 10, typos: 2)]);              // 4.
+
+// change an existing configuration: read the DTO, change it, send it back (unknown fields are kept)
+$suggest = $config->getSuggest()->getDto();
+```
+
+Further services: `SynonymService` (`saveSynonym($id, $synonyms, $root, $locale)`, `getSynonyms()->getDtos()`),
+`OverrideService` (`OverrideDto`), `ExtensionService::redirects()|promotions()|teasers()|codes()` and `OverruleService`
+with `getEntries()/getEntry()/createEntry()/updateEntry()/deleteEntry()` and `RedirectDto`, `PromotionDto`,
+`TeaserDto`, `CodeDto`, `OverruleDto`, `ApiKeyService` (`ApiKeyDto`), `CustomerService`. `ConfigService` has
+`get…()`/`update…()` for `Facets`, `CategoryFacets`, `Suggest`, `SearchFields`, `Ranking`, `Grouping`,
+`ResponseFields`, `ResponseFacets`, `SortableFields`, `SuggestResponseFields`, `Variables`, `QueryBlacklist`. Getters
+return `null` for missing fields, a setter with `null` removes the field. Other endpoints:
+`$portalClient->get($portalClient->collectionPath('insights/searches'))`.
 
 ## 7. Search result page
 
@@ -276,6 +316,6 @@ documents).
 - Always send the locale in multi-language shops; the gateway has no fallback for missing translations, the regular
   fields in `_PRODUCT` are the default.
 - Availability overrides only change the delivered hits; `_PRODUCT.price` filters and sortings use the defaults.
-- Facets exist only after the portal configuration; the SDK cannot create them.
+- Facets exist only after the portal configuration (manually or with the portal API, see 6).
 - Never expose the API key to the browser; proxy suggest requests through your backend.
 - Reference implementation: the demo shop in `examples/` of the repository (`index.php`, `detail.php`, `api/suggest.php`).

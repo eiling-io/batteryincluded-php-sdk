@@ -24,6 +24,8 @@ Package: `batteryincluded/batteryincluded-php-sdk`. Docs: https://sdk.batteryinc
 | `src/Recommendations/`, `src/CartRecommendations/`, `src/Presets/` | Recommendations, presets |
 | `src/I18n/I18nResolver.php` | Resolves `_<TYPE>_i18n` nodes into `_<TYPE>` |
 | `src/Availability/AvailabilityResolver.php`, `src/Dto/AbstractAvailabilityDto.php` | `_<TYPE>_availability` per country or sales channel |
+| `src/Portal/` | Portal API (configuration of a collection): `PortalClient` (login, token), `PortalResponse`, `SchemaService`, `ConfigService`, `SynonymService`, `OverrideService`, `ExtensionService`, `OverruleService`, `ApiKeyService`, `CustomerService` |
+| `src/Portal/Dto/` | One DTO per payload of the portal API, all extend `AbstractPortalDto` |
 | `src/Polyfill/mbstring.php` | `mb_trim()` for PHP < 8.4, autoloaded via `composer.json` `files` |
 | `tests/` | Unit tests and live tests; `Helper.php` generates the test data, `DeviceImage.php` its SVG images |
 | `examples/` | One script per service plus a demo shop (`index.php`, `detail.php`, `app/`, `assets/`) |
@@ -83,8 +85,31 @@ Do not move the secrets back to repository secrets.
   (`NetworkException`) and unencodable documents (`InvalidDocumentException`) throw.
 - `BrowseResponse::getFacets()` skips facets of other locales (`_PRODUCT_i18n.<locale>.*`) and detects the category
   tree (`_<TYPE>_i18n.categories` before `_<TYPE>.categories`) unless a field is passed.
-- Filters, suggest fields and relevance are configured in the BatteryIncluded portal, not in the SDK
-  (see `docs/backend-configuration.md`).
+- Filters, suggest fields and relevance are configured in the BatteryIncluded portal (see
+  `docs/backend-configuration.md`) or by code with the portal API (`src/Portal/`, `docs/portal-api.md`).
+- The portal API (`https://api.batteryincluded.io/portal/v1/`, OpenAPI document at `/swagger/portal/json`) is a
+  separate api: it rejects `X-BI-API-KEY` and needs the JWT of a portal user (`PortalClient::login()`, valid 8 h,
+  password login is blocked for passkey users). Requests without body send no `Content-Type`.
+  `tests/Portal/PortalServicesTest.php` pins method and url of every endpoint, there are no live tests because CI has
+  no portal user.
+- Portal DTOs (`src/Portal/Dto/`) wrap the json of the api in `$data` instead of copying it into properties (deliberate:
+  unknown fields survive read → change → send, missing fields are `null`). Accessors are named after the OpenAPI
+  fields (`filter_values_by_input` → `getFilterValuesByInput()`, booleans `is…()`). A setter with `null` removes the
+  field unless the api knows `null` as value. Constructors take the required fields of a new entry, `fromArray()`
+  bypasses them. json objects with free keys must be listed in `MAPS` (also the nested ones of child DTOs), otherwise
+  an empty one is sent as `[]` and rejected. Services send arrays through the DTO too (`payload()`/`payloads()`) and
+  strip fields the api only returns (`id`, `modified`, `key`). Typed results come from `PortalResponse::getDto()` (one
+  entry) and `getDtos()` (list).
+- Seen in the live portal API (verified 2026-11 with the token of a portal session, not in the OpenAPI document):
+  a schema update with `label` but no `unit` (or the other way round) stores `"undefined"` for the missing one, so
+  `SchemaService::updateFields()` completes it from the schema; `facet` (and other index settings) for a field that
+  is already part of the schema answers 412 ("drop it first"), `{name, drop: true}` followed by the complete field in
+  the same request works and keeps label and unit, `updateFields()` does that; the schema read right after a write
+  can be up to about two seconds old, even if the status reports 100; `GET overrides` answers 500 for the test collection (cause unknown); a forbidden
+  `PATCH config/system-overwrites` answers 500 instead of 403; `data.filter` of an overrule is a json object; the id
+  of a scoped api key is its `key`; an entry may answer 404 for a moment right after it was created; `PUT` of a computed facet answers 422 for a `null` bound in a range condition, although
+  `GET` returns open ends as `null` (the DTOs leave them out); `PUT` of an extension entry replaces `active` and
+  `trigger` but merges `data` (fields that are not sent keep their value).
 
 ## Live tests
 

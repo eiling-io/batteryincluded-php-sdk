@@ -29,6 +29,15 @@ class CurlHttpClientTest extends TestCase
         (new CurlHttpClient(readTimeout: 1.0, connectTimeout: 1.0))->send('http://127.0.0.1:1/', 'GET', [], '');
     }
 
+    public function testPutIsSupported()
+    {
+        // the portal api updates most configurations with PUT
+        $this->expectException(NetworkException::class);
+        $this->expectExceptionMessage('PUT http://127.0.0.1:1/ failed');
+
+        (new CurlHttpClient(connectTimeout: 1.0, writeTimeout: 1.0))->send('http://127.0.0.1:1/', 'PUT', [], '{}');
+    }
+
     public function testTimeoutThrowsNetworkException()
     {
         // a non-routable address never answers, the connect timeout has to end the request
