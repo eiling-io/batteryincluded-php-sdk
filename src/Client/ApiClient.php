@@ -115,7 +115,10 @@ class ApiClient
         return self::getSdkIdentifier();
     }
 
-    private static function getSdkIdentifier(): string
+    /**
+     * `batteryincluded-php-sdk/<version> php/<version>`
+     */
+    public static function getSdkIdentifier(): string
     {
         return 'batteryincluded-php-sdk/' . self::getVersion() . ' php/' . PHP_VERSION;
     }

@@ -117,6 +117,9 @@ $result->getFacets();    // filters for the sidebar
 | `Pdp\PdpService` | Document, AI texts, variants and recommendations of a product detail page |
 | `Presets\PresetsService` | Search presets configured in the backend |
 
+The services of the [portal API](portal-api) (`Portal\SchemaService`, `Portal\ConfigService`, ...) configure the
+collection. They use the `PortalClient` instead of the `ApiClient`.
+
 ## Responses
 
 Every response extends `Service\Response`:
@@ -183,3 +186,6 @@ final class LoggingHttpClient implements HttpClientInterface
 
 $apiClient = new ApiClient(new LoggingHttpClient(new CurlHttpClient(), $logger), $baseUrl, $collection, $apiKey);
 ```
+
+A transport of your own has to support the methods `GET`, `POST`, `PATCH`, `DELETE` and, for the
+[portal API](portal-api), `PUT`.

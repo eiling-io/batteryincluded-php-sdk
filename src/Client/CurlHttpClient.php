@@ -37,6 +37,7 @@ class CurlHttpClient implements HttpClientInterface
                 break;
             case 'DELETE':
             case 'PATCH':
+            case 'PUT':
                 curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
                 curl_setopt($ch, CURLOPT_POSTFIELDS, $data);
                 break;
