@@ -28,7 +28,7 @@ use BatteryIncludedSdk\Client\CurlHttpClient;
 use BatteryIncludedSdk\Portal\PortalClient;
 
 $portalClient = new PortalClient(
-    new CurlHttpClient(writeTimeout: 30.0),
+    new CurlHttpClient(writeTimeout: 120.0),
     'customer.my-shop'    // collection
 );
 
@@ -46,8 +46,9 @@ integration, keep its password on the server and never use the portal API in cod
 {: .important }
 The login with a password is rejected for users who log in with a passkey. The integration user has to use a password.
 
-The token is valid for 8 hours. Store it with `getToken()` and reuse it with `setToken()` instead of logging in for
-every request, and log in again once a request answers with status 401:
+The token is valid for 8 hours and cannot be refreshed, the `refresh_token` of the login response is a legacy field.
+Store the token with `getToken()` and reuse it with `setToken()` instead of logging in for every request, and log in
+again once a request answers with status 401:
 
 ```php
 $cache->set('bi_portal_token', $portalClient->getToken(), 7 * 3600);
@@ -57,7 +58,8 @@ $portalClient->setToken($cache->get('bi_portal_token'));
 ```
 
 `CurlHttpClient` has no time limit for writes by default, because imports take long. Pass a `writeTimeout` as above so a
-hanging request does not block your deployment.
+hanging request does not block your deployment. Use at least 120 seconds: a [schema update](#schema) indexes all
+documents again and can take more than a minute.
 
 ## Services
 
@@ -68,7 +70,6 @@ Every service takes the `PortalClient`. The payloads are DTOs from the namespace
 | `Portal\SchemaService` | Fields of the collection: filterable, sortable, language, label, unit; setup checklist | `SchemaDto`, `SchemaFieldDto`, `SchemaStatusDto`, `ChecklistDto` |
 | `Portal\ConfigService` | Filters, suggest, searched fields, ranking, variants, response fields, variables | `FacetConfigDto`, `SearchFieldDto`, `SuggestConfigDto`, `RankingConfigDto`, `VariableDto`, ... |
 | `Portal\SynonymService` | Synonyms and AI synonym suggestions | `SynonymDto`, `AiSynonymDto` |
-| `Portal\OverrideService` | Pin, hide or replace the results of a query | `OverrideDto` |
 | `Portal\ExtensionService` | Redirects, promotions, teasers, codes and overrules | `RedirectDto`, `PromotionDto`, `TeaserDto`, `CodeDto` |
 | `Portal\OverruleService` | Overrules, with import and deletion of all entries | `OverruleDto` |
 | `Portal\ApiKeyService` | Scoped API keys, limited to filters and variables | `ApiKeyDto` |
@@ -127,17 +128,14 @@ foreach ($schemaService->getSchema()->getDto()?->getFields() ?? [] as $field) {
 }
 ```
 
-The api cannot change how an existing field is indexed (filterable, sortable, type, language), the field has to be
-removed and added again. `updateFields()` does that for you: it reads the schema, keeps all other settings of the field
-including label and unit, and sends nothing for fields that already have the requested settings. A field that was
-added again moves to the end of the schema.
-
-The api also stores label and unit together. If you set only one of them, the service reads the other one from the
-schema and sends both, otherwise the api would overwrite it.
+Settings you do not send keep their value, so a field with only `setLabel()` keeps its unit. A change of how a field is
+indexed (filterable, sortable, type, language) indexes all documents of the collection again. For a large collection
+the request takes more than a minute, so give the `CurlHttpClient` a `writeTimeout` of at least 120 seconds. Put all
+changes into one `updateFields()` call instead of several calls in a row.
 
 {: .important }
-Right after a change the api can still answer with the previous schema for about two seconds. Put all changes into one
-`updateFields()` call instead of several calls in a row, and wait before you read the schema again.
+For one to two seconds after a write the api can still answer a read with the previous state. That applies to every
+endpoint of the portal API, not only to the schema: use the response of the write instead of reading again right away.
 
 `setDrop(true)` removes a field from the schema. `getChecklist()` reports whether the collection has documents, fields,
 filters and searched fields.
@@ -230,25 +228,37 @@ $redirect = (new RedirectDto('Shipping', '/shipping'))
     ->setQueries(['shipping', 'delivery'])
     ->addDynamicUrl('/versand', ['locale' => 'de']);
 
-$created = $redirects->createEntry($redirect)->getDto();
+$created = $redirects->createEntry($redirect)->getDto();    // the stored entry with its id
+$id = (string) $created?->getId();
+```
 
-if ($created !== null) {
-    $id = (string) $created->getId();
+To change an entry, read it, change the DTO and send it back:
 
-    $redirects->updateEntry($id, $created->setUrl('/shipping-costs'));
-    $redirects->deleteEntry($id);
+```php
+// later, e.g. in the next run of your deployment
+$redirect = $redirects->getEntry($id)->getDto();
+
+if ($redirect !== null) {
+    $updated = $redirects->updateEntry($id, $redirect->setUrl('/shipping-costs'))->getDto();    // the stored entry
+
+    echo $updated?->getUrl();    // "/shipping-costs", getEntry() may still return "/shipping" for a moment
 }
+
+$redirects->deleteEntry($id);
 ```
 
 All types share the period (`setActiveFrom()`, `setActiveTill()`, unix timestamps) and the trigger (`setQueries()`,
-`setTriggerFilter()`, `setTriggerVariables()`). The list of `getEntries()` does not contain every field of an entry (the
-trigger filter is missing), read it with `getEntry()` before you change it.
+`setTriggerFilter()`, `setTriggerVariables()`). `getEntries()` lists the complete entries.
 
-- An update replaces the period and the trigger, but merges `data`: a field of `data` you do not send (e.g. the image
-  of a promotion) keeps its value.
-- Right after `createEntry()` the api can answer `getEntry()` with an error for a moment. Use the DTO of the create
-  response, or try again. The search delivers the entries as
-[extensions](search#extensions).
+- An update replaces the whole entry. A field of `data` you do not send is removed, which is how you delete the image of
+  a promotion. Always send the complete entry.
+- There is a latency of one to two seconds between a write and the following reads. After `updateEntry()`, `getEntry()`
+  and `getEntries()` can still return the previous entry, so use the DTO of the update response instead of reading the
+  entry again.
+- For the same reason `getEntry()` and `updateEntry()` can answer with status 404 right after `createEntry()`. Use the
+  DTO of the create response, and wait a moment before you update an entry you have just created.
+
+The search delivers the entries as [extensions](search#extensions).
 
 ## Error handling
 
@@ -266,7 +276,7 @@ if (!$response->isSuccessful()) {
 |---|---|
 | 401 | Token invalid or expired, log in again |
 | 403 | No token sent, or the user has no access to the collection or endpoint |
-| 404 | Unknown entry |
+| 404 | Unknown entry or endpoint, also for one to two seconds after the entry was created |
 | 422 | The payload does not match the [OpenAPI reference](https://api.batteryincluded.io/swagger/portal) |
 
 `NetworkException` is thrown if the api is unreachable, `InvalidDocumentException` if a payload cannot be encoded as

@@ -30,7 +30,7 @@ use BatteryIncludedSdk\Client\CurlHttpClient;
 use BatteryIncludedSdk\Portal\PortalClient;
 
 $portalClient = new PortalClient(
-    new CurlHttpClient(writeTimeout: 30.0),
+    new CurlHttpClient(writeTimeout: 120.0),
     'customer.my-shop'    // collection
 );
 
@@ -50,8 +50,9 @@ Shop-Besucher läuft.
 Der Login mit Passwort wird für Benutzer abgelehnt, die sich mit einem Passkey anmelden. Der Benutzer der Integration
 muss ein Passwort verwenden.
 
-Das Token ist 8 Stunden gültig. Speichere es mit `getToken()` und verwende es mit `setToken()` wieder, statt dich für
-jede Anfrage neu anzumelden. Melde dich neu an, sobald eine Anfrage mit Status 401 antwortet:
+Das Token ist 8 Stunden gültig und lässt sich nicht verlängern, das `refresh_token` der Login-Antwort ist ein Altfeld.
+Speichere das Token mit `getToken()` und verwende es mit `setToken()` wieder, statt dich für jede Anfrage neu
+anzumelden. Melde dich neu an, sobald eine Anfrage mit Status 401 antwortet:
 
 ```php
 $cache->set('bi_portal_token', $portalClient->getToken(), 7 * 3600);
@@ -61,7 +62,8 @@ $portalClient->setToken($cache->get('bi_portal_token'));
 ```
 
 `CurlHttpClient` hat für Schreibzugriffe standardmäßig kein Zeitlimit, weil Importe lange dauern. Übergib wie oben ein
-`writeTimeout`, damit eine hängende Anfrage dein Deployment nicht blockiert.
+`writeTimeout`, damit eine hängende Anfrage dein Deployment nicht blockiert. Nimm mindestens 120 Sekunden: Ein
+[Schema-Update](#schema) indexiert alle Dokumente neu und kann länger als eine Minute dauern.
 
 ## Services {#services}
 
@@ -72,7 +74,6 @@ Jeder Service bekommt den `PortalClient`. Die Payloads sind DTOs aus dem Namespa
 | `Portal\SchemaService` | Felder der Collection: filterbar, sortierbar, Sprache, Bezeichnung, Einheit; Setup-Checkliste | `SchemaDto`, `SchemaFieldDto`, `SchemaStatusDto`, `ChecklistDto` |
 | `Portal\ConfigService` | Filter, Suggest, durchsuchte Felder, Ranking, Varianten, Antwortfelder, Variablen | `FacetConfigDto`, `SearchFieldDto`, `SuggestConfigDto`, `RankingConfigDto`, `VariableDto`, ... |
 | `Portal\SynonymService` | Synonyme und KI-Vorschläge für Synonyme | `SynonymDto`, `AiSynonymDto` |
-| `Portal\OverrideService` | Ergebnisse einer Suchanfrage anpinnen, ausblenden oder ersetzen | `OverrideDto` |
 | `Portal\ExtensionService` | Weiterleitungen, Promotions, Teaser, Codes und Overrules | `RedirectDto`, `PromotionDto`, `TeaserDto`, `CodeDto` |
 | `Portal\OverruleService` | Overrules, mit Import und Löschen aller Einträge | `OverruleDto` |
 | `Portal\ApiKeyService` | Eingeschränkte API-Keys, begrenzt auf Filter und Variablen | `ApiKeyDto` |
@@ -131,18 +132,16 @@ foreach ($schemaService->getSchema()->getDto()?->getFields() ?? [] as $field) {
 }
 ```
 
-Die API kann nicht ändern, wie ein bestehendes Feld indexiert ist (filterbar, sortierbar, Typ, Sprache), das Feld muss
-entfernt und neu angelegt werden. `updateFields()` übernimmt das für dich: Es liest das Schema, behält alle anderen
-Einstellungen des Felds samt Bezeichnung und Einheit und sendet nichts für Felder, die die gewünschten Einstellungen
-schon haben. Ein neu angelegtes Feld rückt ans Ende des Schemas.
-
-Außerdem speichert die API Bezeichnung und Einheit gemeinsam. Setzt du nur eine von beiden, liest der Service die andere
-aus dem Schema und sendet beide, sonst würde die API sie überschreiben.
+Einstellungen, die du nicht sendest, behalten ihren Wert: Ein Feld, bei dem du nur `setLabel()` setzt, behält seine
+Einheit. Änderst du, wie ein Feld indexiert ist (filterbar, sortierbar, Typ, Sprache), werden alle Dokumente der
+Collection neu indexiert. Bei einer großen Collection dauert die Anfrage länger als eine Minute, gib dem
+`CurlHttpClient` deshalb ein `writeTimeout` von mindestens 120 Sekunden. Fasse alle Änderungen in einem
+`updateFields()`-Aufruf zusammen, statt mehrere Aufrufe hintereinander zu senden.
 
 {: .wichtig }
-Direkt nach einer Änderung kann die API noch etwa zwei Sekunden lang mit dem vorherigen Schema antworten. Fasse alle
-Änderungen in einem `updateFields()`-Aufruf zusammen statt mehrere Aufrufe hintereinander zu senden, und warte, bevor
-du das Schema erneut liest.
+Ein bis zwei Sekunden lang nach einem Schreibzugriff kann die API einen Lesezugriff noch mit dem vorherigen Stand
+beantworten. Das gilt für jeden Endpunkt der Portal-API, nicht nur für das Schema: Verwende die Antwort des
+Schreibzugriffs, statt sofort neu zu lesen.
 
 `setDrop(true)` entfernt ein Feld aus dem Schema. `getChecklist()` meldet, ob die Collection Dokumente, Felder, Filter
 und durchsuchte Felder hat.
@@ -235,25 +234,38 @@ $redirect = (new RedirectDto('Shipping', '/shipping'))
     ->setQueries(['shipping', 'delivery'])
     ->addDynamicUrl('/versand', ['locale' => 'de']);
 
-$created = $redirects->createEntry($redirect)->getDto();
+$created = $redirects->createEntry($redirect)->getDto();    // the stored entry with its id
+$id = (string) $created?->getId();
+```
 
-if ($created !== null) {
-    $id = (string) $created->getId();
+Um einen Eintrag zu ändern, liest du ihn, änderst das DTO und sendest es zurück:
 
-    $redirects->updateEntry($id, $created->setUrl('/shipping-costs'));
-    $redirects->deleteEntry($id);
+```php
+// later, e.g. in the next run of your deployment
+$redirect = $redirects->getEntry($id)->getDto();
+
+if ($redirect !== null) {
+    $updated = $redirects->updateEntry($id, $redirect->setUrl('/shipping-costs'))->getDto();    // the stored entry
+
+    echo $updated?->getUrl();    // "/shipping-costs", getEntry() may still return "/shipping" for a moment
 }
+
+$redirects->deleteEntry($id);
 ```
 
 Alle Typen teilen sich den Zeitraum (`setActiveFrom()`, `setActiveTill()`, Unix-Timestamps) und den Auslöser
-(`setQueries()`, `setTriggerFilter()`, `setTriggerVariables()`). Die Liste von `getEntries()` enthält nicht jedes Feld eines Eintrags (der
-Filter des Auslösers fehlt), lies ihn mit `getEntry()`, bevor du ihn änderst.
+(`setQueries()`, `setTriggerFilter()`, `setTriggerVariables()`). `getEntries()` listet die vollständigen Einträge.
 
-- Ein Update ersetzt Zeitraum und Auslöser, führt `data` aber zusammen: Ein Feld in `data`, das du nicht sendest (z. B.
-  das Bild einer Promotion), behält seinen Wert.
-- Direkt nach `createEntry()` kann die API `getEntry()` kurz mit einem Fehler beantworten. Verwende das DTO aus der
-  Antwort von `createEntry()` oder versuche es erneut. Die Suche liefert die
-Einträge als [Extensions](search#extensions) aus.
+- Ein Update ersetzt den ganzen Eintrag. Ein Feld in `data`, das du nicht sendest, wird entfernt. So löschst du zum
+  Beispiel das Bild einer Promotion. Sende immer den vollständigen Eintrag.
+- Zwischen einem Schreibzugriff und den folgenden Lesezugriffen liegt eine Latenz von ein bis zwei Sekunden. Nach
+  `updateEntry()` können `getEntry()` und `getEntries()` noch den vorherigen Eintrag liefern. Verwende deshalb das DTO
+  aus der Antwort von `updateEntry()`, statt den Eintrag erneut zu lesen.
+- Aus demselben Grund können `getEntry()` und `updateEntry()` direkt nach `createEntry()` mit Status 404 antworten.
+  Verwende das DTO aus der Antwort von `createEntry()` und warte einen Moment, bevor du einen gerade angelegten Eintrag
+  änderst.
+
+Die Suche liefert die Einträge als [Extensions](search#extensions) aus.
 
 ## Fehlerbehandlung {#error-handling}
 
@@ -271,7 +283,7 @@ if (!$response->isSuccessful()) {
 |---|---|
 | 401 | Token ungültig oder abgelaufen, melde dich neu an |
 | 403 | Kein Token gesendet oder der Benutzer hat keinen Zugriff auf die Collection oder den Endpunkt |
-| 404 | Unbekannter Eintrag |
+| 404 | Unbekannter Eintrag oder Endpunkt, auch ein bis zwei Sekunden lang, nachdem der Eintrag angelegt wurde |
 | 422 | Die Payload passt nicht zur [OpenAPI-Referenz](https://api.batteryincluded.io/swagger/portal) |
 
 `NetworkException` wird geworfen, wenn die API nicht erreichbar ist, `InvalidDocumentException`, wenn sich eine Payload

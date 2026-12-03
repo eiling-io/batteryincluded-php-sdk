@@ -44,7 +44,8 @@ class PortalClient
         $this->token = is_string($token) && $token !== '' ? $token : null;
 
         if (!$response->isSuccessful() && $password !== '') {
-            // a validation error echoes the request body, the password must not end up in logs with the error message
+            // the api no longer echoes the request body in a validation error; masking stays as a safeguard, because the
+            // error message usually ends up in logs
             return new Response($this->maskSecret($response->getRawResponse(), $password), $response->getStatusCode());
         }
 
@@ -52,7 +53,7 @@ class PortalClient
     }
 
     /**
-     * The api nests json in json strings, so the secret is searched in every level of escaping.
+     * The secret is searched in every level of escaping, an error message may carry json as string in json.
      */
     private function maskSecret(string $text, string $secret): string
     {
@@ -74,7 +75,8 @@ class PortalClient
     }
 
     /**
-     * Token of an earlier login(), it is valid for 8 hours. Lets a shop cache the token instead of logging in on
+     * Token of an earlier login(), it is valid for 8 hours and cannot be refreshed (the `refresh_token` of the login is
+     * a legacy field), log in again afterwards. Lets a shop cache the token instead of logging in on
      * every request.
      */
     public function setToken(?string $token): static

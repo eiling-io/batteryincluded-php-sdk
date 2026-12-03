@@ -6,7 +6,7 @@ namespace BatteryIncludedSdk\Portal\Dto;
 
 /**
  * A value of a computed facet. The condition is a list of source values or a range `['from' => 10, 'till' => 20]`,
- * leave out `from` or `till` for an open end.
+ * `from` or `till` is `null` or left out for an open end.
  */
 class ComputedFacetValueDto extends AbstractPortalDto
 {
@@ -64,29 +64,5 @@ class ComputedFacetValueDto extends AbstractPortalDto
     public function setMetadata(mixed $metadata): static
     {
         return $this->write('metadata', $metadata);
-    }
-
-    public function toArray(): array
-    {
-        return self::withoutOpenBounds(parent::toArray());
-    }
-
-    /**
-     * The api returns the open end of a range as `null`, but rejects `null` in an update. An open end is left out.
-     *
-     * @internal
-     */
-    public static function withoutOpenBounds(array $value): array
-    {
-        $condition = $value['condition'] ?? null;
-        if (is_array($condition) && !array_is_list($condition)) {
-            foreach (['from', 'till'] as $bound) {
-                if (array_key_exists($bound, $condition) && $condition[$bound] === null) {
-                    unset($value['condition'][$bound]);
-                }
-            }
-        }
-
-        return $value;
     }
 }

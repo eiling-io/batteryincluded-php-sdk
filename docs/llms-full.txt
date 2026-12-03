@@ -197,12 +197,12 @@ use BatteryIncludedSdk\Portal\Dto\SuggestConfigDto;
 use BatteryIncludedSdk\Portal\PortalClient;
 use BatteryIncludedSdk\Portal\SchemaService;
 
-$portalClient = new PortalClient(new CurlHttpClient(writeTimeout: 30.0), getenv('BATTERYINCLUDED_COLLECTION'));
+$portalClient = new PortalClient(new CurlHttpClient(writeTimeout: 120.0), getenv('BATTERYINCLUDED_COLLECTION')); // a schema update re-indexes, >= 120 s
 $portalClient->login(getenv('BI_PORTAL_EMAIL'), getenv('BI_PORTAL_PASSWORD')); // token valid 8 h: getToken()/setToken()
 
-(new SchemaService($portalClient))->updateFields([           // 1. one call for all fields: it re-creates fields whose
-    (new SchemaFieldDto('_PRODUCT.price'))->setFacet(true)->setSort(true)->setLabel('Price')->setUnit('€'), // index settings
-]);                                                          // change; the api may answer with the old schema for ~2 s
+(new SchemaService($portalClient))->updateFields([           // 1. one call for all fields: settings that are not sent
+    (new SchemaFieldDto('_PRODUCT.price'))->setFacet(true)->setSort(true)->setLabel('Price')->setUnit('€'), // keep their value
+]);                                                          // reads may return the old state for 1-2 s after any write
 $config = new ConfigService($portalClient);                  // updates send the complete configuration of their area
 $config->updateFacets([new FacetConfigDto('_PRODUCT.price', 1, FacetConfigDto::TYPE_RANGE)]);          // 2.
 $config->updateSuggest(new SuggestConfigDto(['id', '_PRODUCT.name'], ['_PRODUCT.name']));              // 3. suggest fields, completion fields
@@ -213,9 +213,10 @@ $suggest = $config->getSuggest()->getDto();
 ```
 
 Further services: `SynonymService` (`saveSynonym($id, $synonyms, $root, $locale)`, `getSynonyms()->getDtos()`),
-`OverrideService` (`OverrideDto`), `ExtensionService::redirects()|promotions()|teasers()|codes()` and `OverruleService`
+`ExtensionService::redirects()|promotions()|teasers()|codes()` and `OverruleService`
 with `getEntries()/getEntry()/createEntry()/updateEntry()/deleteEntry()` and `RedirectDto`, `PromotionDto`,
-`TeaserDto`, `CodeDto`, `OverruleDto`, `ApiKeyService` (`ApiKeyDto`), `CustomerService`. `ConfigService` has
+`TeaserDto`, `CodeDto`, `OverruleDto` (`updateEntry()` replaces the whole entry, send it completely; a new entry may
+answer 404 for 1-2 s, use the DTO of the create response), `ApiKeyService` (`ApiKeyDto`), `CustomerService`. `ConfigService` has
 `get…()`/`update…()` for `Facets`, `CategoryFacets`, `Suggest`, `SearchFields`, `Ranking`, `Grouping`,
 `ResponseFields`, `ResponseFacets`, `SortableFields`, `SuggestResponseFields`, `Variables`, `QueryBlacklist`. Getters
 return `null` for missing fields, a setter with `null` removes the field. Other endpoints:

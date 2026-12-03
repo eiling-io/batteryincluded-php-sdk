@@ -46,7 +46,7 @@ All notable changes of the SDK. The project follows [semantic versioning](https:
   (`getCatcher()`, `getPick()`), the variants of the product group and the recommendations in one request. The blocks
   `variants` and `recommendations` are selected with `setInclude()`.
 - Portal API: `Portal\PortalClient` with the login of a portal user and the services `SchemaService`, `ConfigService`,
-  `SynonymService`, `OverrideService`, `ExtensionService`, `OverruleService`, `ApiKeyService` and `CustomerService`
+  `SynonymService`, `ExtensionService`, `OverruleService`, `ApiKeyService` and `CustomerService`
   configure a collection by code (schema, filters, suggest, relevance, synonyms, redirects, ...). The payloads are
   DTOs in `Portal\Dto` (`SchemaFieldDto`, `FacetConfigDto`, `SearchFieldDto`, `RedirectDto`, ...), read with
   `PortalResponse::getDto()` and `getDtos()`.
