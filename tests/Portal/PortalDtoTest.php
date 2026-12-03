@@ -394,6 +394,81 @@ class PortalDtoTest extends TestCase
         $this->assertGreaterThan(100, $checked);
     }
 
+    public function testConstructorsTakeTheRequiredFieldsOfANewEntry()
+    {
+        $this->assertSame(['name' => 'B2B'], (new ApiKeyDto('B2B'))->toArray());
+        $this->assertSame(['field' => '_PRODUCT.categories', 'entries' => []], (new CategoryFacetsConfigDto('_PRODUCT.categories'))->toArray());
+        $this->assertSame(['category' => '*', 'facets' => ['a', 'b']], (new CategoryFacetsEntryDto('*', ['x' => 'a', 'y' => 'b']))->toArray());
+        $this->assertSame(['data' => ['name' => 'Banner', 'code' => '<b>hi</b>']], (new CodeDto('Banner', '<b>hi</b>'))->toArray());
+        $this->assertSame(['sourceField' => '_PRODUCT.price', 'values' => []], (new ComputedFacetDto('_PRODUCT.price'))->toArray());
+        $this->assertSame(['sourceField' => 'p', 'values' => [], 'type' => 'range'], (new ComputedFacetDto('p', ComputedFacetDto::TYPE_RANGE))->toArray());
+        $this->assertSame(['value' => 'all'], (new ComputedFacetValueDto('all'))->toArray());
+        $this->assertSame(['value' => 'cheap', 'condition' => ['from' => null, 'till' => 100]], (new ComputedFacetValueDto('cheap', ['from' => null, 'till' => 100]))->toArray());
+        $this->assertSame(['id' => '_PRODUCT.price', 'order' => 1], (new FacetConfigDto('_PRODUCT.price', 1))->toArray());
+        $this->assertSame(['id' => 'f', 'order' => 2, 'type' => 'range'], (new FacetConfigDto('f', 2, FacetConfigDto::TYPE_RANGE))->toArray());
+        $this->assertSame(['data' => ['name' => 'Boost']], (new OverruleDto('Boost'))->toArray());
+        $this->assertSame(['default' => [], 'rules' => []], (new RankingConfigDto())->toArray());
+        $this->assertSame(['sort' => '_PRODUCT.price:asc'], (new RankingDefaultDto('_PRODUCT.price:asc'))->toArray());
+        $this->assertSame(['sort' => 's', 'variables' => ['locale' => 'de']], (new RankingDefaultDto('s', ['locale' => 'de']))->toArray());
+        $this->assertSame(['data' => ['name' => 'Versand', 'url' => '/versand', 'dynamic' => []]], (new RedirectDto('Versand', '/versand'))->toArray());
+        $this->assertSame(['field' => '_PRODUCT.name', 'weight' => 1, 'typos' => 0], (new SearchFieldDto('_PRODUCT.name'))->toArray());
+        $this->assertSame(['field' => 'f', 'weight' => 2.5, 'typos' => 2], (new SearchFieldDto('f', 2.5, 2))->toArray());
+        $this->assertSame(['suggest' => [], 'queryCompletion' => [], 'querySuggestion' => []], (new SuggestConfigDto())->toArray());
+        $this->assertSame(['suggest' => ['id'], 'queryCompletion' => ['n'], 'querySuggestion' => []], (new SuggestConfigDto(['a' => 'id'], ['b' => 'n']))->toArray());
+        $this->assertSame(['data' => ['name' => 'Tip']], (new TeaserDto('Tip'))->toArray());
+        $this->assertSame(['name' => 'locale', 'default' => 'de', 'root' => ['de', 'en']], (new VariableDto('locale', 'de', ['x' => 'de', 'y' => 'en']))->toArray());
+    }
+
+    public function testListsAreReadAsDtosAndExtended()
+    {
+        $categoryFacets = (new CategoryFacetsConfigDto('c'))->addEntry(new CategoryFacetsEntryDto('*', ['a']));
+        $this->assertSame(['*'], array_map(static fn (CategoryFacetsEntryDto $entry) => $entry->getCategory(), $categoryFacets->getEntries()));
+        $categoryFacets->setEntries([new CategoryFacetsEntryDto('TVs'), ['category' => 'Audio', 'facets' => []]]);
+        $this->assertSame(['TVs', 'Audio'], array_map(static fn (CategoryFacetsEntryDto $entry) => $entry->getCategory(), $categoryFacets->getEntries()));
+        $this->assertSame('{"field":"c","entries":[{"category":"TVs","facets":[]},{"category":"Audio","facets":[]}]}', json_encode($categoryFacets));
+
+        $computed = ComputedFacetDto::fromArray(['id' => '7', 'sourceField' => 'p', 'values' => [['value' => 'a'], 'broken']]);
+        $this->assertSame(7, $computed->getId());
+        $this->assertSame(['a'], array_map(static fn (ComputedFacetValueDto $value) => $value->getValue(), $computed->getValues()));
+        $computed->addValue(new ComputedFacetValueDto('b', ['red']));
+        $this->assertSame(['a', 'b'], array_map(static fn (ComputedFacetValueDto $value) => $value->getValue(), $computed->getValues()));
+        $computed->setValues([new ComputedFacetValueDto('c')]);
+        $this->assertSame(['id' => '7', 'sourceField' => 'p', 'values' => [['value' => 'c']]], $computed->toArray());
+
+        $ranking = (new RankingConfigDto())->addDefault(new RankingDefaultDto('a'))->addRule(new RankingRuleDto('r', 1));
+        $this->assertSame(['a'], array_map(static fn (RankingDefaultDto $default) => $default->getSort(), $ranking->getDefault()));
+        $this->assertSame(['r'], array_map(static fn (RankingRuleDto $rule) => $rule->getName(), $ranking->getRules()));
+        $ranking->setDefault([new RankingDefaultDto('b', ['locale' => 'de']), ['sort' => 'c']]);
+        $this->assertSame(['b', 'c'], array_map(static fn (RankingDefaultDto $default) => $default->getSort(), $ranking->getDefault()));
+        $this->assertSame('{"default":[{"sort":"b","variables":{"locale":"de"}},{"sort":"c"}],"rules":[{"name":"r","rank":1,"condition":{}}]}', json_encode($ranking));
+    }
+
+    public function testEntriesAreAddedToTheExistingOnes()
+    {
+        $apiKey = ApiKeyDto::fromArray(['key' => 'secret', 'config' => ['filters' => ['a' => ['comparison' => 'equal', 'value' => 1]], 'variables' => [['name' => 'x', 'value' => 'y']]]]);
+        $apiKey->addFilter('b', 'greater', 2.5)->addVariable('locale', 'de');
+        $this->assertSame('secret', $apiKey->getKey());
+        $this->assertSame(['a' => ['comparison' => 'equal', 'value' => 1], 'b' => ['comparison' => 'greater', 'value' => 2.5]], $apiKey->getFilters());
+        $this->assertSame([['name' => 'x', 'value' => 'y'], ['name' => 'locale', 'value' => 'de']], $apiKey->getVariables());
+
+        $redirect = (new RedirectDto('n', '/a'))->addDynamicUrl('/b', ['locale' => 'en', 'channel' => '7'])->addDynamicUrl('/c', []);
+        $this->assertSame([
+            ['url' => '/b', 'variables' => [['name' => 'locale', 'value' => 'en'], ['name' => 'channel', 'value' => '7']]],
+            ['url' => '/c', 'variables' => []],
+        ], $redirect->getDynamic());
+
+        $suggest = (new SuggestConfigDto())->addQuerySuggestion('tv', ['locale' => 'de', 'channel' => '7'])->addQuerySuggestion('sale');
+        $this->assertSame([
+            ['query' => 'tv', 'variables' => [['name' => 'locale', 'value' => 'de'], ['name' => 'channel', 'value' => '7']]],
+            ['query' => 'sale', 'variables' => []],
+        ], $suggest->getQuerySuggestion());
+
+        $overwrites = SystemOverwritesDto::fromArray(['browse' => ['per_page' => 24]])->setBrowseOption('typos', null);
+        $this->assertSame(24, $overwrites->getBrowseOption('per_page'));
+        $this->assertNull($overwrites->getBrowseOption('missing'));
+        $this->assertSame(['per_page' => 24, 'typos' => null], $overwrites->getBrowse());
+    }
+
     public function testResponseWithOneEntry()
     {
         $response = new PortalResponse('{"id":"tv","synonyms":["tv"]}', 200, SynonymDto::class);
