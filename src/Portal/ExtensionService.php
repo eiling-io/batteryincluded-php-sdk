@@ -101,8 +101,6 @@ class ExtensionService extends AbstractPortalService
     }
 
     /**
-     * The entries of the list are not complete (the trigger filter is missing), getEntry() returns the whole entry.
-     *
      * @return PortalResponse<T>
      */
     public function getEntries(): PortalResponse
@@ -131,7 +129,7 @@ class ExtensionService extends AbstractPortalService
     }
 
     /**
-     * Replaces the period and the trigger of the entry, the api merges `data`: fields that are not sent keep their value.
+     * Replaces the whole entry: fields of `data` that are not sent are removed, so always send the complete entry.
      *
      * @param T|array $entry
      *

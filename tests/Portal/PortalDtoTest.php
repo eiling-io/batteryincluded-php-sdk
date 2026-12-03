@@ -21,7 +21,6 @@ use BatteryIncludedSdk\Portal\Dto\ExtensionDto;
 use BatteryIncludedSdk\Portal\Dto\FacetConfigDto;
 use BatteryIncludedSdk\Portal\Dto\GroupingConfigDto;
 use BatteryIncludedSdk\Portal\Dto\LlmConfigDto;
-use BatteryIncludedSdk\Portal\Dto\OverrideDto;
 use BatteryIncludedSdk\Portal\Dto\OverruleDto;
 use BatteryIncludedSdk\Portal\Dto\PromotionDto;
 use BatteryIncludedSdk\Portal\Dto\RankingConfigDto;
@@ -62,7 +61,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(FacetConfigDto::class)]
 #[CoversClass(GroupingConfigDto::class)]
 #[CoversClass(LlmConfigDto::class)]
-#[CoversClass(OverrideDto::class)]
 #[CoversClass(OverruleDto::class)]
 #[CoversClass(PromotionDto::class)]
 #[CoversClass(RankingConfigDto::class)]
@@ -105,11 +103,6 @@ class PortalDtoTest extends TestCase
             (new SynonymDto('handy', ['smartphone']))->setRoot('handy')->setLocale('de'),
             '{"id":"handy","synonyms":["smartphone"],"root":"handy","locale":"de"}',
         ];
-        yield 'override' => [
-            (new OverrideDto('tv', 'tv', OverrideDto::MATCH_EXACT))->addInclude('PRODUCT-1', 1)->addInclude('PRODUCT-2')->addExclude('PRODUCT-3')->setStopProcessing(true),
-            '{"id":"tv","rule":{"query":"tv","match":"exact"},"includes":[{"id":"PRODUCT-1","position":1},{"id":"PRODUCT-2"}],"excludes":[{"id":"PRODUCT-3"}],"stop_processing":true}',
-        ];
-        yield 'override with empty rule' => [new OverrideDto('all'), '{"id":"all","rule":{}}'];
         yield 'suggest' => [
             (new SuggestConfigDto(['id', '_PRODUCT.name'], ['_PRODUCT.name']))->addQuerySuggestion('tv', ['locale' => 'de'])->addQuerySuggestion('sale'),
             '{"suggest":["id","_PRODUCT.name"],"queryCompletion":["_PRODUCT.name"],"querySuggestion":[{"query":"tv","variables":[{"name":"locale","value":"de"}]},{"query":"sale","variables":[]}]}',
@@ -142,14 +135,14 @@ class PortalDtoTest extends TestCase
                 ->addValue(new ComputedFacetValueDto('cheap', ['from' => null, 'till' => 100]))
                 ->addValue((new ComputedFacetValueDto('expensive', ['from' => 100]))->setMetadata(['color' => 'red']))
                 ->addValue(new ComputedFacetValueDto('colors', ['red', 'blue'])),
-            '{"sourceField":"_PRODUCT.price","values":[{"value":"cheap","condition":{"till":100}},{"value":"expensive","condition":{"from":100},"metadata":{"color":"red"}},{"value":"colors","condition":["red","blue"]}],"type":"range"}',
+            '{"sourceField":"_PRODUCT.price","values":[{"value":"cheap","condition":{"from":null,"till":100}},{"value":"expensive","condition":{"from":100},"metadata":{"color":"red"}},{"value":"colors","condition":["red","blue"]}],"type":"range"}',
         ];
-        // seen in the live api: it returns open ends as null and answers 422 if an update sends them back
+        // the api returns open ends as null and accepts them in an update, they are sent back unchanged
         yield 'computed facet read from the api' => [
             ComputedFacetDto::fromArray(['id' => 7, 'sourceField' => 'p', 'type' => 'range', 'values' => [['value' => 'a', 'condition' => ['from' => null, 'till' => 5]], ['value' => 'b', 'condition' => ['from' => 5, 'till' => null]], 'broken']]),
-            '{"id":7,"sourceField":"p","type":"range","values":[{"value":"a","condition":{"till":5}},{"value":"b","condition":{"from":5}},"broken"]}',
+            '{"id":7,"sourceField":"p","type":"range","values":[{"value":"a","condition":{"from":null,"till":5}},{"value":"b","condition":{"from":5,"till":null}},"broken"]}',
         ];
-        yield 'computed facet value' => [ComputedFacetValueDto::fromArray(['value' => 'a', 'condition' => ['from' => 0, 'till' => null]]), '{"value":"a","condition":{"from":0}}'];
+        yield 'computed facet value' => [ComputedFacetValueDto::fromArray(['value' => 'a', 'condition' => ['from' => 0, 'till' => null]]), '{"value":"a","condition":{"from":0,"till":null}}'];
         yield 'grouping' => [
             (new GroupingConfigDto())->setGroupBy('_PRODUCT.parentId')->setSortBy(null)->setSortOrder('asc')->setSortSearchAlso(false),
             '{"groupBy":"_PRODUCT.parentId","sortBy":null,"sortOrder":"asc","sortSearchAlso":false}',
@@ -309,7 +302,6 @@ class PortalDtoTest extends TestCase
         $this->assertSame(['name' => 'f'], $field->setLabel(null)->setFacet(null)->without('locale')->toArray());
         $this->assertSame(['name' => 'f', 'locale' => null], (new SchemaFieldDto('f'))->setLocale(null)->toArray());
         // removing a nested field that does not exist creates no empty parent
-        $this->assertSame(['id' => 'o', 'rule' => []], (new OverrideDto('o'))->setRuleFilterBy(null)->toArray());
         $this->assertSame([], (new ComputingConfigDto())->setSourceCategory(null)->toArray());
         $this->assertSame('{}', json_encode((new PromotionDto('n', 'u'))->without('data')));
     }

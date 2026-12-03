@@ -24,7 +24,7 @@ Package: `batteryincluded/batteryincluded-php-sdk`. Docs: https://sdk.batteryinc
 | `src/Recommendations/`, `src/CartRecommendations/`, `src/Presets/` | Recommendations, presets |
 | `src/I18n/I18nResolver.php` | Resolves `_<TYPE>_i18n` nodes into `_<TYPE>` |
 | `src/Availability/AvailabilityResolver.php`, `src/Dto/AbstractAvailabilityDto.php` | `_<TYPE>_availability` per country or sales channel |
-| `src/Portal/` | Portal API (configuration of a collection): `PortalClient` (login, token), `PortalResponse`, `SchemaService`, `ConfigService`, `SynonymService`, `OverrideService`, `ExtensionService`, `OverruleService`, `ApiKeyService`, `CustomerService` |
+| `src/Portal/` | Portal API (configuration of a collection): `PortalClient` (login, token), `PortalResponse`, `SchemaService`, `ConfigService`, `SynonymService`, `ExtensionService`, `OverruleService`, `ApiKeyService`, `CustomerService` |
 | `src/Portal/Dto/` | One DTO per payload of the portal API, all extend `AbstractPortalDto` |
 | `src/Polyfill/mbstring.php` | `mb_trim()` for PHP < 8.4, autoloaded via `composer.json` `files` |
 | `tests/` | Unit tests and live tests; `Helper.php` generates the test data, `DeviceImage.php` its SVG images |
@@ -100,16 +100,19 @@ Do not move the secrets back to repository secrets.
   an empty one is sent as `[]` and rejected. Services send arrays through the DTO too (`payload()`/`payloads()`) and
   strip fields the api only returns (`id`, `modified`, `key`). Typed results come from `PortalResponse::getDto()` (one
   entry) and `getDtos()` (list).
-- Seen in the live portal API (verified 2026-11 with the token of a portal session, not in the OpenAPI document):
-  a schema update with `label` but no `unit` (or the other way round) stores `"undefined"` for the missing one, so
-  `SchemaService::updateFields()` completes it from the schema; `facet` (and other index settings) for a field that
-  is already part of the schema answers 412 ("drop it first"), `{name, drop: true}` followed by the complete field in
-  the same request works and keeps label and unit, `updateFields()` does that; the schema read right after a write
-  can be up to about two seconds old, even if the status reports 100; `GET overrides` answers 500 for the test collection (cause unknown); a forbidden
-  `PATCH config/system-overwrites` answers 500 instead of 403; `data.filter` of an overrule is a json object; the id
-  of a scoped api key is its `key`; an entry may answer 404 for a moment right after it was created; `PUT` of a computed facet answers 422 for a `null` bound in a range condition, although
-  `GET` returns open ends as `null` (the DTOs leave them out); `PUT` of an extension entry replaces `active` and
-  `trigger` but merges `data` (fields that are not sent keep their value).
+- Behaviour of the portal API beyond the OpenAPI document (verified live on 2026-12-03 with the token of a
+  portal session): a schema update keeps `label`, `unit` and index settings that are not sent, and the api re-creates a
+  field whose index settings change itself, so `SchemaService::updateFields()` sends the fields as given, do not add a
+  schema read or drop-and-add again; such a change indexes all documents again, `PATCH schema` needs a write timeout
+  of at least 120 s; reads can return the previous state for 1 to 2 seconds after any write (cluster), an entry that
+  was just created answers 404 for `GET` and `PUT` meanwhile, so use the response of the write; `overrides` was
+  removed in favour of `overrules`, do not bring `OverrideService` back; `PUT` of an extension entry replaces the
+  whole entry (fields of `data` that are not sent are removed), lists contain `trigger.filter`; `PUT` of a computed
+  facet accepts `null` bounds like `POST`, the DTOs send them unchanged; 403, 404 and 405 are answered as such;
+  validation errors (422) are `{message, on, errors: [{path, message}]}` without the sent values, `login()` still
+  masks the password as a safeguard; `refresh_token` of the login is a legacy field that cannot be redeemed;
+  `data.filter` of an overrule is a json object; the id of a scoped api key is its `key`; service accounts for the
+  portal API are planned, until then only a user with password login (no passkey) works.
 
 ## Live tests
 

@@ -26,7 +26,6 @@ use BatteryIncludedSdk\Portal\Dto\ExtensionDto;
 use BatteryIncludedSdk\Portal\Dto\FacetConfigDto;
 use BatteryIncludedSdk\Portal\Dto\GroupingConfigDto;
 use BatteryIncludedSdk\Portal\Dto\LlmConfigDto;
-use BatteryIncludedSdk\Portal\Dto\OverrideDto;
 use BatteryIncludedSdk\Portal\Dto\OverruleDto;
 use BatteryIncludedSdk\Portal\Dto\PromotionDto;
 use BatteryIncludedSdk\Portal\Dto\RankingConfigDto;
@@ -44,7 +43,6 @@ use BatteryIncludedSdk\Portal\Dto\TeaserDto;
 use BatteryIncludedSdk\Portal\Dto\UserDto;
 use BatteryIncludedSdk\Portal\Dto\VariableDto;
 use BatteryIncludedSdk\Portal\ExtensionService;
-use BatteryIncludedSdk\Portal\OverrideService;
 use BatteryIncludedSdk\Portal\OverruleService;
 use BatteryIncludedSdk\Portal\PortalClient;
 use BatteryIncludedSdk\Portal\PortalResponse;
@@ -59,7 +57,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(AbstractPortalService::class)]
 #[CoversClass(SchemaService::class)]
 #[CoversClass(SynonymService::class)]
-#[CoversClass(OverrideService::class)]
 #[CoversClass(ExtensionService::class)]
 #[CoversClass(OverruleService::class)]
 #[CoversClass(ConfigService::class)]
@@ -84,7 +81,6 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(FacetConfigDto::class)]
 #[UsesClass(GroupingConfigDto::class)]
 #[UsesClass(LlmConfigDto::class)]
-#[UsesClass(OverrideDto::class)]
 #[UsesClass(OverruleDto::class)]
 #[UsesClass(PromotionDto::class)]
 #[UsesClass(RankingConfigDto::class)]
@@ -174,14 +170,6 @@ class PortalServicesTest extends TestCase
         ];
         yield 'ai synonym accept' => [SynonymService::class, 'acceptAiSuggestion', [12], 'PATCH', $c . 'ai-synonyms/12', '{"status":"accepted"}'];
         yield 'ai synonym reject' => [SynonymService::class, 'rejectAiSuggestion', ['12'], 'PATCH', $c . 'ai-synonyms/12', '{"status":"rejected"}'];
-
-        yield 'overrides' => [OverrideService::class, 'getOverrides', [], 'GET', $c . 'overrides'];
-        yield 'override' => [OverrideService::class, 'getOverride', ['tv'], 'GET', $c . 'overrides/tv'];
-        yield 'override save' => [
-            OverrideService::class, 'saveOverride', ['tv', ['rule' => ['query' => 'tv', 'match' => 'exact'], 'includes' => [['id' => 'PRODUCT-1', 'position' => 1]]]],
-            'PUT', $c . 'overrides/tv', '{"rule":{"query":"tv","match":"exact"},"includes":[{"id":"PRODUCT-1","position":1}]}',
-        ];
-        yield 'override delete' => [OverrideService::class, 'deleteOverride', ['tv'], 'DELETE', $c . 'overrides/tv'];
 
         yield 'overrules delete all' => [OverruleService::class, 'deleteEntries', [], 'DELETE', $c . 'overrules/'];
         yield 'overrules list' => [OverruleService::class, 'getEntries', [], 'GET', $c . 'overrules/'];
@@ -325,11 +313,6 @@ class PortalServicesTest extends TestCase
         $apiKeys->updateApiKey('abc', $apiKey->setName('B2C'));
         $this->assertSame('{"name":"B2C","expire":0,"config":{"filters":{},"variables":[]}}', $httpClient->last()['data']);
 
-        $httpClient = new RecordingHttpClient('{"id":"tv","rule":{},"includes":[]}');
-        $overrides = new OverrideService($this->portalClient($httpClient));
-        $overrides->saveOverride('tv', $overrides->getOverride('tv')->getDto() ?? []);
-        $this->assertSame('{"rule":{},"includes":[]}', $httpClient->last()['data']);
-
         $httpClient = new RecordingHttpClient('{"id":4,"sourceField":"_PRODUCT.price","values":[{"value":"cheap","variables":{}}]}');
         $config = new ConfigService($this->portalClient($httpClient));
         $config->updateComputedFacet(4, $config->createComputedFacet(new ComputedFacetDto('_PRODUCT.price'))->getDto() ?? []);
@@ -347,69 +330,27 @@ class PortalServicesTest extends TestCase
         $this->assertSame('{"default":[{"sort":"a","variables":{}}],"rules":[]}', $httpClient->last()['data']);
     }
 
-    public function testSchemaUpdateSendsLabelAndUnitTogether()
+    public function testSchemaUpdateSendsTheFieldsAsGiven()
     {
-        // seen in the live api: a label without unit stores the unit "undefined"
-        $httpClient = new RecordingHttpClient('{"fields":[{"name":"_PRODUCT.price","label":"Preis","unit":"€"},{"name":"_PRODUCT.weight","label":"Gewicht","unit":"kg"}]}');
-        $label = (new SchemaFieldDto('_PRODUCT.price'))->setLabel('Price');
+        // the api keeps label and unit that are not sent and re-creates a field whose index settings change itself,
+        // so the schema is not read and nothing is added to the fields
+        $httpClient = new RecordingHttpClient('"OK"');
 
-        (new SchemaService($this->portalClient($httpClient)))->updateFields([
-            $label,
+        $response = (new SchemaService($this->portalClient($httpClient)))->updateFields([
+            (new SchemaFieldDto('_PRODUCT.price'))->setLabel('Price'),
             ['name' => '_PRODUCT.weight', 'unit' => 'g'],
-            ['name' => '_PRODUCT.new', 'label' => 'New'],
-            (new SchemaFieldDto('_PRODUCT.name'))->setLabel('Name')->setUnit(''),
+            (new SchemaFieldDto('_BLOG.author'))->setFacet(true),
+            (new SchemaFieldDto('_PRODUCT.old'))->setDrop(true),
             new SchemaFieldDto('_PRODUCT.ean'),
         ]);
 
-        $this->assertSame(['GET', 'PATCH'], array_column($httpClient->requests, 'method'));
-        $this->assertSame(
-            '{"fields":[{"name":"_PRODUCT.price","label":"Price","unit":"€"},{"name":"_PRODUCT.weight","unit":"g","label":"Gewicht"},'
-            . '{"name":"_PRODUCT.new","label":"New","unit":""},{"name":"_PRODUCT.name","label":"Name","unit":""},{"name":"_PRODUCT.ean"}]}',
-            $httpClient->last()['data']
-        );
-        $this->assertNull($label->getUnit());
-
-        // the schema cannot be read: the missing value is sent empty instead of "undefined"
-        $httpClient = new RecordingHttpClient('{"message":"Forbidden"}', 403);
-        (new SchemaService($this->portalClient($httpClient)))->updateFields([(new SchemaFieldDto('_PRODUCT.price'))->setLabel('Price')]);
-        $this->assertSame('{"fields":[{"name":"_PRODUCT.price","label":"Price","unit":""}]}', $httpClient->last()['data']);
-    }
-
-    public function testSchemaUpdateRecreatesFieldsWhoseIndexSettingsChange()
-    {
-        // seen in the live api: `facet` for an existing field answers 412 "drop it first", drop and add in one request works
-        $schema = '{"fields":[{"name":"_BLOG.author","type":"string","facet":false,"optional":true,"sort":false,"locale":"","label":"Autor","unit":""},'
-            . '{"name":"_PRODUCT.price","type":"int64","facet":true,"sort":true,"locale":"","label":"Preis","unit":"€"}]}';
-        $httpClient = new RecordingHttpClient($schema);
-
-        (new SchemaService($this->portalClient($httpClient)))->updateFields([
-            (new SchemaFieldDto('_BLOG.author'))->setFacet(true),
-            // already filterable: only the label is sent
-            (new SchemaFieldDto('_PRODUCT.price'))->setFacet(true)->setSort(true)->setLabel('Price'),
-            // not in the schema yet
-            (new SchemaFieldDto('_PRODUCT.new'))->setType('string')->setFacet(true),
-            (new SchemaFieldDto('_PRODUCT.old'))->setDrop(true),
-        ]);
-
-        $this->assertSame(['GET', 'PATCH'], array_column($httpClient->requests, 'method'));
-        $this->assertSame(
-            '{"fields":[{"name":"_BLOG.author","drop":true},'
-            . '{"name":"_BLOG.author","facet":true,"type":"string","optional":true,"sort":false,"locale":"","label":"Autor","unit":""},'
-            . '{"name":"_PRODUCT.price","label":"Price","unit":"€"},'
-            . '{"name":"_PRODUCT.new","type":"string","facet":true},'
-            . '{"name":"_PRODUCT.old","drop":true}]}',
-            $httpClient->last()['data']
-        );
-    }
-
-    public function testSchemaUpdateSendsNothingIfNothingChanges()
-    {
-        $httpClient = new RecordingHttpClient('{"fields":[{"name":"_PRODUCT.price","type":"int64","facet":true,"sort":true,"label":"Preis","unit":"€"}]}');
-
-        $response = (new SchemaService($this->portalClient($httpClient)))->updateFields([(new SchemaFieldDto('_PRODUCT.price'))->setFacet(true)->setSort(true)]);
-
         $this->assertTrue($response->isSuccessful());
-        $this->assertSame(['GET'], array_column($httpClient->requests, 'method'));
+        $this->assertSame(['PATCH'], array_column($httpClient->requests, 'method'));
+        $this->assertSame(
+            '{"fields":[{"name":"_PRODUCT.price","label":"Price"},{"name":"_PRODUCT.weight","unit":"g"},'
+            . '{"name":"_BLOG.author","facet":true},{"name":"_PRODUCT.old","drop":true},{"name":"_PRODUCT.ean"}]}',
+            $httpClient->last()['data']
+        );
     }
 
     public function testDtosAreSentAsPayload()

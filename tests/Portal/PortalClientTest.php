@@ -65,7 +65,8 @@ class PortalClientTest extends TestCase
 
     public function testFailedLoginDoesNotRevealThePassword()
     {
-        // the api answers an invalid body with the body it received, nested as json in a json string
+        // until 2026-12 the api answered an invalid body with the body it received, nested as json in a json string;
+        // the masking stays as a safeguard
         $password = 'p"a\\ss/wörd';
         $found = json_encode(['type' => 'validation', 'on' => 'body', 'found' => ['email' => 'user', 'password' => $password]]);
         foreach ([[], [JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES]] as $flags) {
@@ -81,6 +82,12 @@ class PortalClientTest extends TestCase
 
         $response = (new PortalClient(new RecordingHttpClient('{"message":"Invalid credentials."}', 401), 'customer.test'))->login('user', 'secret');
         $this->assertSame('Invalid credentials.', $response->getErrorMessage());
+
+        // a validation error of today names the property only
+        $raw = '{"message":"Property \'email\' should be email","on":"body","errors":[{"path":"/email","message":"Property \'email\' should be email"}]}';
+        $response = (new PortalClient(new RecordingHttpClient($raw, 422), 'customer.test'))->login('user', 'secret');
+        $this->assertSame("Property 'email' should be email", $response->getErrorMessage());
+        $this->assertSame($raw, $response->getRawResponse());
     }
 
     public function testLoginWithoutTokenInBodyLeavesNoToken()

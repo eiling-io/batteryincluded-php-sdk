@@ -12,7 +12,7 @@ require_once __DIR__ . '/../credentials.php';
 
 // the portal api needs a portal user instead of the api key:
 // BI_PORTAL_EMAIL=... BI_PORTAL_PASSWORD=... php examples/portal/portal_config.php
-$portalClient = new PortalClient(new CurlHttpClient(writeTimeout: 30.0), $collection);
+$portalClient = new PortalClient(new CurlHttpClient(writeTimeout: 120.0), $collection);
 
 if (getenv('BI_PORTAL_TOKEN')) {
     // users with a passkey cannot log in with a password, they pass the token of their portal session

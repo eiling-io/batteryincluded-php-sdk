@@ -78,18 +78,4 @@ class ComputedFacetDto extends AbstractPortalDto
     public const TYPE_RANGE = 'range';
 
     public const TYPE_TREE = 'tree';
-
-    public function toArray(): array
-    {
-        $data = parent::toArray();
-        if (isset($data['values']) && is_array($data['values'])) {
-            // also for values that were never read as DTO
-            $data['values'] = array_map(
-                static fn (mixed $value): mixed => is_array($value) ? ComputedFacetValueDto::withoutOpenBounds($value) : $value,
-                $data['values']
-            );
-        }
-
-        return $data;
-    }
 }
