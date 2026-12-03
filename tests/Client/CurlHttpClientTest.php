@@ -40,24 +40,43 @@ class CurlHttpClientTest extends TestCase
 
     public function testTimeoutThrowsNetworkException()
     {
-        // a non-routable address never answers, the connect timeout has to end the request
+        [$server, $url] = $this->silentServer();
         $start = microtime(true);
         try {
-            (new CurlHttpClient(readTimeout: 0.3, connectTimeout: 0.2))->send('http://10.255.255.1/', 'GET', [], '');
+            (new CurlHttpClient(readTimeout: 0.3, connectTimeout: 1.0, writeTimeout: 60.0))->send($url, 'GET', [], '');
             $this->fail('NetworkException expected');
         } catch (NetworkException) {
             $this->assertLessThan(2.0, microtime(true) - $start);
+        } finally {
+            fclose($server);
         }
     }
 
     public function testWriteTimeoutAppliesToImports()
     {
+        [$server, $url] = $this->silentServer();
         $start = microtime(true);
         try {
-            (new CurlHttpClient(readTimeout: 60.0, connectTimeout: 0.0, writeTimeout: 0.3))->send('http://10.255.255.1/', 'POST', [], '{}');
+            (new CurlHttpClient(readTimeout: 60.0, connectTimeout: 1.0, writeTimeout: 0.3))->send($url, 'POST', [], '{}');
             $this->fail('NetworkException expected');
         } catch (NetworkException) {
             $this->assertLessThan(2.0, microtime(true) - $start);
+        } finally {
+            fclose($server);
         }
+    }
+
+    /**
+     * A local socket that accepts connections but never answers, so only the timeout can end the request. An address
+     * outside of the machine is no option: some networks answer for every address, also for non-routable ones.
+     *
+     * @return array{0: resource, 1: string}
+     */
+    private function silentServer(): array
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $errorMessage);
+        $this->assertNotFalse($server, (string) $errorMessage);
+
+        return [$server, 'http://' . stream_socket_get_name($server, false) . '/'];
     }
 }
