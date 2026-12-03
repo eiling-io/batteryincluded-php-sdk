@@ -42,6 +42,12 @@ All notable changes of the SDK. The project follows [semantic versioning](https:
 - `CurlHttpClient` timeouts and compressed responses, a `User-Agent` on every request: the one of the visitor
   (`$_SERVER['HTTP_USER_AGENT']` or `ApiClient::setUserAgent()`), otherwise the SDK and PHP version. The header
   `X-BI-SDK` always carries the SDK and PHP version.
+- Portal API: `Portal\PortalClient` with the login of a portal user and the services `SchemaService`, `ConfigService`,
+  `SynonymService`, `ExtensionService`, `OverruleService`, `ApiKeyService` and `CustomerService`
+  configure a collection by code (schema, filters, suggest, relevance, synonyms, redirects, ...). The payloads are
+  DTOs in `Portal\Dto` (`SchemaFieldDto`, `FacetConfigDto`, `SearchFieldDto`, `RedirectDto`, ...), read with
+  `PortalResponse::getDto()` and `getDtos()`.
+  `CurlHttpClient` supports `PUT`, a custom `HttpClientInterface` has to support it for the portal API as well.
 - Documentation at https://sdk.batteryincluded.eiling.io/ in English and German, `docs/llms-full.txt` for coding agents.
 
 ### Fixed

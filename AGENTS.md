@@ -24,6 +24,8 @@ Package: `batteryincluded/batteryincluded-php-sdk`. Docs: https://sdk.batteryinc
 | `src/Recommendations/`, `src/CartRecommendations/`, `src/Presets/` | Recommendations, presets |
 | `src/I18n/I18nResolver.php` | Resolves `_<TYPE>_i18n` nodes into `_<TYPE>` |
 | `src/Availability/AvailabilityResolver.php`, `src/Dto/AbstractAvailabilityDto.php` | `_<TYPE>_availability` per country or sales channel |
+| `src/Portal/` | Portal API (configuration of a collection): `PortalClient` (login, token), `PortalResponse`, `SchemaService`, `ConfigService`, `SynonymService`, `ExtensionService`, `OverruleService`, `ApiKeyService`, `CustomerService` |
+| `src/Portal/Dto/` | One DTO per payload of the portal API, all extend `AbstractPortalDto` |
 | `src/Polyfill/mbstring.php` | `mb_trim()` for PHP < 8.4, autoloaded via `composer.json` `files` |
 | `tests/` | Unit tests and live tests; `Helper.php` generates the test data, `DeviceImage.php` its SVG images |
 | `examples/` | One script per service plus a demo shop (`index.php`, `detail.php`, `app/`, `assets/`) |
@@ -83,8 +85,34 @@ Do not move the secrets back to repository secrets.
   (`NetworkException`) and unencodable documents (`InvalidDocumentException`) throw.
 - `BrowseResponse::getFacets()` skips facets of other locales (`_PRODUCT_i18n.<locale>.*`) and detects the category
   tree (`_<TYPE>_i18n.categories` before `_<TYPE>.categories`) unless a field is passed.
-- Filters, suggest fields and relevance are configured in the BatteryIncluded portal, not in the SDK
-  (see `docs/backend-configuration.md`).
+- Filters, suggest fields and relevance are configured in the BatteryIncluded portal (see
+  `docs/backend-configuration.md`) or by code with the portal API (`src/Portal/`, `docs/portal-api.md`).
+- The portal API (`https://api.batteryincluded.io/portal/v1/`, OpenAPI document at `/swagger/portal/json`) is a
+  separate api: it rejects `X-BI-API-KEY` and needs the JWT of a portal user (`PortalClient::login()`, valid 8 h,
+  password login is blocked for passkey users). Requests without body send no `Content-Type`.
+  `tests/Portal/PortalServicesTest.php` pins method and url of every endpoint, there are no live tests because CI has
+  no portal user.
+- Portal DTOs (`src/Portal/Dto/`) wrap the json of the api in `$data` instead of copying it into properties (deliberate:
+  unknown fields survive read → change → send, missing fields are `null`). Accessors are named after the OpenAPI
+  fields (`filter_values_by_input` → `getFilterValuesByInput()`, booleans `is…()`). A setter with `null` removes the
+  field unless the api knows `null` as value. Constructors take the required fields of a new entry, `fromArray()`
+  bypasses them. json objects with free keys must be listed in `MAPS` (also the nested ones of child DTOs), otherwise
+  an empty one is sent as `[]` and rejected. Services send arrays through the DTO too (`payload()`/`payloads()`) and
+  strip fields the api only returns (`id`, `modified`, `key`). Typed results come from `PortalResponse::getDto()` (one
+  entry) and `getDtos()` (list).
+- Behaviour of the portal API beyond the OpenAPI document (verified live on 2026-12-03 with the token of a
+  portal session): a schema update keeps `label`, `unit` and index settings that are not sent, and the api re-creates a
+  field whose index settings change itself, so `SchemaService::updateFields()` sends the fields as given, do not add a
+  schema read or drop-and-add again; such a change indexes all documents again, `PATCH schema` needs a write timeout
+  of at least 120 s; reads can return the previous state for 1 to 2 seconds after any write (cluster), an entry that
+  was just created answers 404 for `GET` and `PUT` meanwhile, so use the response of the write; `overrides` was
+  removed in favour of `overrules`, do not bring `OverrideService` back; `PUT` of an extension entry replaces the
+  whole entry (fields of `data` that are not sent are removed), lists contain `trigger.filter`; `PUT` of a computed
+  facet accepts `null` bounds like `POST`, the DTOs send them unchanged; 403, 404 and 405 are answered as such;
+  validation errors (422) are `{message, on, errors: [{path, message}]}` without the sent values, `login()` still
+  masks the password as a safeguard; `refresh_token` of the login is a legacy field that cannot be redeemed;
+  `data.filter` of an overrule is a json object; the id of a scoped api key is its `key`; service accounts for the
+  portal API are planned, until then only a user with password login (no passkey) works.
 
 ## Live tests
 

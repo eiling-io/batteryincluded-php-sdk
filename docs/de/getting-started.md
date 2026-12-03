@@ -120,6 +120,9 @@ $result->getFacets();    // filters for the sidebar
 | `CartRecommendations\CartRecommendationsService` | Empfehlungen zu einem Warenkorb |
 | `Presets\PresetsService` | Im Backend konfigurierte Such-Presets |
 
+Die Services der [Portal-API](portal-api) (`Portal\SchemaService`, `Portal\ConfigService`, ...) konfigurieren die
+Collection. Sie verwenden den `PortalClient` statt des `ApiClient`.
+
 ## Antworten {#responses}
 
 Jede Antwort erweitert `Service\Response`:
@@ -186,3 +189,6 @@ final class LoggingHttpClient implements HttpClientInterface
 
 $apiClient = new ApiClient(new LoggingHttpClient(new CurlHttpClient(), $logger), $baseUrl, $collection, $apiKey);
 ```
+
+Ein eigener Transport muss die Methoden `GET`, `POST`, `PATCH`, `DELETE` und für die [Portal-API](portal-api) auch
+`PUT` unterstützen.
