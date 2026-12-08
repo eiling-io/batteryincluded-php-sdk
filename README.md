@@ -20,6 +20,19 @@ composer require batteryincluded/batteryincluded-php-sdk
 ### Usage
 You can find for every implemented api action an example file in the examples directory.
 
+### User agent of the visitor
+
+Every request carries a `User-Agent`. In a web request the SDK forwards the one of the visitor
+(`$_SERVER['HTTP_USER_AGENT']`), BatteryIncluded evaluates it in its analytics. Without one (cli, cronjobs) the SDK
+and PHP version are sent. The header `X-BI-SDK` always carries the SDK and PHP version.
+
+Where `$_SERVER['HTTP_USER_AGENT']` is missing or stale (PSR-7 applications, Swoole, RoadRunner, FrankenPHP workers),
+set the user agent for each request yourself:
+
+```php
+$apiClient->setUserAgent($request->getHeaderLine('User-Agent'));
+```
+
 ### Extending ProductBaseDto with Custom Fields
 
 `ProductBaseDto` covers the standard product fields (`name`, `description`, `ordernumber`, `price`, `instock`, `rating`, etc.). To sync additional, shop-specific fields (e.g. `keywords`, `material`, `color`), extend the class and override `jsonSerialize()`.
