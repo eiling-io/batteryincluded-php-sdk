@@ -185,7 +185,8 @@ Without step 1 and 2 `getFacets()` is empty; without step 4 queries find nothing
 
 The same four steps with the portal API (`BatteryIncludedSdk\Portal\`, payloads are DTOs from `Portal\Dto` named after
 https://api.batteryincluded.io/swagger/portal/json; arrays in that shape are accepted too). Reading methods return a
-`PortalResponse` with `getDto()` (one entry) or `getDtos()` (list), `null`/`[]` on errors; check `isSuccessful()`:
+`PortalResponse` with `getDto()` (one entry) or `getDtos()` (list), `null`/`[]` on errors; check `isSuccessful()`.
+`BatteryIncludedSdk\Portal\` is not covered by semantic versioning and can change in a minor version of the SDK:
 
 ```php
 use BatteryIncludedSdk\Client\CurlHttpClient;

@@ -1,6 +1,8 @@
 # Changelog
 
-All notable changes of the SDK. The project follows [semantic versioning](https://semver.org) from 1.0.0 on.
+All notable changes of the SDK. The project follows [semantic versioning](https://semver.org) from 1.0.0 on, except
+for the portal API (`BatteryIncludedSdk\Portal\`): it follows the portal API of BatteryIncluded and may change in a
+minor version.
 
 ## 1.0.0
 
@@ -51,6 +53,7 @@ All notable changes of the SDK. The project follows [semantic versioning](https:
   DTOs in `Portal\Dto` (`SchemaFieldDto`, `FacetConfigDto`, `SearchFieldDto`, `RedirectDto`, ...), read with
   `PortalResponse::getDto()` and `getDtos()`.
   `CurlHttpClient` supports `PUT`, a custom `HttpClientInterface` has to support it for the portal API as well.
+  The namespace `Portal\` is not covered by semantic versioning, breaking changes are listed here.
 - Documentation at https://sdk.batteryincluded.eiling.io/ in English and German, `docs/llms-full.txt` for coding agents.
 
 ### Fixed

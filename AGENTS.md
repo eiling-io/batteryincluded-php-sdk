@@ -97,6 +97,8 @@ Do not move the secrets back to repository secrets.
   password login is blocked for passkey users). Requests without body send no `Content-Type`.
   `tests/Portal/PortalServicesTest.php` pins method and url of every endpoint, there are no live tests because CI has
   no portal user.
+- `src/Portal/` is not covered by semantic versioning (decision): it follows the portal API and may break in a minor
+  version, list such changes in `CHANGELOG.md`. Everything else follows semver from 1.0.0 on.
 - Portal DTOs (`src/Portal/Dto/`) wrap the json of the api in `$data` instead of copying it into properties (deliberate:
   unknown fields survive read → change → send, missing fields are `null`). Accessors are named after the OpenAPI
   fields (`filter_values_by_input` → `getFilterValuesByInput()`, booleans `is…()`). A setter with `null` removes the

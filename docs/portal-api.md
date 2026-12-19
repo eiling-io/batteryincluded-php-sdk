@@ -18,6 +18,11 @@ during installation or keep several collections in sync, instead of [clicking th
 The portal API is a second api next to the one for search and sync. It has its own client, the `PortalClient`, and its
 own login. The [OpenAPI reference](https://api.batteryincluded.io/swagger/portal) documents every endpoint and payload.
 
+{: .important }
+The classes in `BatteryIncludedSdk\Portal\` are not covered by semantic versioning. They follow the portal API of
+BatteryIncluded and can change in a minor version of the SDK. The [changelog](https://github.com/eiling-io/batteryincluded-php-sdk/blob/main/CHANGELOG.md)
+lists every breaking change.
+
 ## Authentication
 
 The portal API does not accept the API key of the collection. It expects the token of a **portal user**, which

@@ -20,6 +20,11 @@ Die Portal-API ist eine zweite API neben der für Suche und Sync. Sie hat einen 
 einen eigenen Login. Die [OpenAPI-Referenz](https://api.batteryincluded.io/swagger/portal) dokumentiert jeden Endpunkt
 und jede Payload.
 
+{: .wichtig }
+Die Klassen in `BatteryIncludedSdk\Portal\` fallen nicht unter Semantic Versioning. Sie folgen der Portal-API von
+BatteryIncluded und können sich in einer Minor-Version des SDK ändern. Das [Changelog](https://github.com/eiling-io/batteryincluded-php-sdk/blob/main/CHANGELOG.md)
+nennt jede inkompatible Änderung.
+
 ## Authentifizierung {#authentication}
 
 Die Portal-API akzeptiert den API-Key der Collection nicht. Sie erwartet das Token eines **Portal-Benutzers**. `login()`
