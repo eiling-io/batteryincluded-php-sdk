@@ -24,6 +24,53 @@ composer require batteryincluded/batteryincluded-php-sdk
 ### Usage
 You can find for every implemented api action an example file in the examples directory.
 
+### User agent of the visitor
+
+Every request carries a `User-Agent`. In a web request the SDK forwards the one of the visitor
+(`$_SERVER['HTTP_USER_AGENT']`), BatteryIncluded evaluates it in its analytics. Without one (cli, cronjobs) the SDK
+and PHP version are sent. The header `X-BI-SDK` always carries the SDK and PHP version.
+
+Where `$_SERVER['HTTP_USER_AGENT']` is missing or stale (PSR-7 applications, Swoole, RoadRunner, FrankenPHP workers),
+set the user agent for each request yourself:
+
+```php
+$apiClient->setUserAgent($request->getHeaderLine('User-Agent'));
+```
+
+### Product detail page
+
+`PdpService` delivers everything a product detail page needs with one request: the document, the AI texts, the
+variants of the product group and the recommendations.
+
+```php
+use BatteryIncludedSdk\Pdp\PdpService;
+use BatteryIncludedSdk\Pdp\PdpStruct;
+
+$struct = (new PdpStruct('1002'))   // identifier of the product, the type prefix is added
+    ->setLocale('de');              // optional, sent as v[locale]
+
+$response = (new PdpService($apiClient))->load($struct);
+
+$response->getDocument();          // the product, [] if it was not found (HTTP 404)
+$response->getCatcher();           // AI generated selling phrase or null
+$response->getPick();              // ['name' => 'bestseller', 'category' => 'Shoes > Running'] or null
+$response->getVariants();          // [['id' => ..., 'active' => true, 'label' => ..., 'document' => [...]], ...]
+$response->getRecommendations();   // ['related' => [], 'also' => [], 'together' => []]
+```
+
+Variants and recommendations are optional blocks, by default both are delivered. The recommendations take most of the
+response time, so for a fast first render load them with a second request:
+
+```php
+$struct->setInclude([PdpStruct::INCLUDE_VARIANTS]);          // first render
+$struct->setInclude([PdpStruct::INCLUDE_RECOMMENDATIONS]);   // later
+$struct->setInclude([]);                                     // document and AI texts only
+```
+
+Filters work like in browse and apply to the variants as well: `$struct->addFilter('_PRODUCT.stores', 'store-1')`.
+BatteryIncluded generates the AI texts per collection, ask BatteryIncluded to activate them, until then `getCatcher()`
+and `getPick()` return `null`. A full example is available in [`examples/pdp/pdp.php`](examples/pdp/pdp.php).
+
 ### Extending ProductBaseDto with Custom Fields
 
 `ProductBaseDto` covers the standard product fields (`name`, `description`, `ordernumber`, `price`, `instock`, `rating`, etc.). To sync additional, shop-specific fields (e.g. `keywords`, `material`, `color`), extend the class and override `jsonSerialize()`.
