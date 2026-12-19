@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace BatteryIncludedSdkTests\Service;
 
+use BatteryIncludedSdk\Availability\AvailabilityResolver;
 use BatteryIncludedSdk\Client\ApiClient;
 use BatteryIncludedSdk\Client\CurlHttpClient;
 use BatteryIncludedSdk\Dto\CategoryDto;
 use BatteryIncludedSdk\Dto\ProductBaseDto;
 use BatteryIncludedSdk\Dto\ProductPropertyDto;
+use BatteryIncludedSdk\I18n\I18nResolver;
 use BatteryIncludedSdk\Service\Response;
 use BatteryIncludedSdk\Service\SyncService;
 use BatteryIncludedSdk\Shop\BrowseResponse;
@@ -29,6 +31,8 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(BrowseService::class)]
 #[UsesClass(BrowseSearchStruct::class)]
 #[UsesClass(BrowseResponse::class)]
+#[UsesClass(I18nResolver::class)]
+#[UsesClass(AvailabilityResolver::class)]
 class SyncServiceTest extends TestCase
 {
     public function testSyncOneOrMany()
@@ -71,9 +75,15 @@ class SyncServiceTest extends TestCase
 
     public function testSyncedDocumentHasIdOnlyInRoot()
     {
+        // the import merges documents: one that was imported by an older version of the sdk keeps its `_PRODUCT.id`
+        // until it is deleted, so the test starts without the document
+        $result = (new SyncService(Helper::getApiClient()))->deleteElementsByIds('PRODUCT-239');
+        $this->assertTrue($result->isSuccessful());
+
         $this->syncProduct239();
 
-        $document = $this->loadDocument('PRODUCT-239');
+        // the nodes of the cluster answer with the deleted document for some seconds
+        $document = $this->loadDocument('PRODUCT-239', static fn (array $document) => !array_key_exists('id', $document['_PRODUCT']));
 
         $this->assertSame('PRODUCT-239', $document['id']);
         $this->assertSame('PRODUCT', $document['type']);
@@ -90,12 +100,17 @@ class SyncServiceTest extends TestCase
         $apiClient = Helper::getApiClient();
         $syncService = new SyncService($apiClient);
 
-        $result = $syncService->partialUpdateOneOrManyElements($product);
+        // the index is updated asynchronously, the change is visible after a few seconds. An import of the tests
+        // before that is still on its way overwrites the price again, so the update is repeated then.
+        for ($try = 0; $try < 3; ++$try) {
+            $result = $syncService->partialUpdateOneOrManyElements($product);
+            $this->assertCount(1, $result->getBody());
 
-        $this->assertCount(1, $result->getBody());
-
-        // the index is updated asynchronously, the change is visible after a few seconds
-        $after = $this->loadDocument('PRODUCT-239', static fn (array $document) => (float) $document['_PRODUCT']['price'] === 13337.95)['_PRODUCT'];
+            $after = $this->loadDocument('PRODUCT-239', static fn (array $document) => (float) $document['_PRODUCT']['price'] === 13337.95)['_PRODUCT'];
+            if ((float) $after['price'] === 13337.95) {
+                break;
+            }
+        }
         $this->assertEquals(13337.95, $after['price']);
         // only the price changes, the other fields stay
         $this->assertSame($before['name'], $after['name']);
@@ -130,7 +145,7 @@ class SyncServiceTest extends TestCase
     }
 
     /**
-     * @param callable(array): bool|null $until polls until the document matches, at most 30 seconds
+     * @param callable(array): bool|null $until polls until the document is found and matches, at most 30 seconds
      */
     private function loadDocument(string $id, ?callable $until = null): array
     {
@@ -142,12 +157,14 @@ class SyncServiceTest extends TestCase
 
         do {
             $hits = $browseService->browse($searchStruct)->getRawHits();
-            $this->assertCount(1, $hits, 'document ' . $id . ' not found');
-            if ($until === null || $until($hits[0]['document'])) {
+            // right after a write a node of the cluster may not know the document yet or answer with its old state
+            if (count($hits) === 1 && ($until === null || $until($hits[0]['document']))) {
                 break;
             }
             usleep(500000);
         } while (microtime(true) < $deadline);
+
+        $this->assertCount(1, $hits, 'document ' . $id . ' not found');
 
         return $hits[0]['document'];
     }
