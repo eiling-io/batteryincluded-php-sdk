@@ -22,6 +22,9 @@ suggestions and how relevant each field is for the search.
 | [Suggest](#suggest) | Configuration → Suggest | Fields for completions and suggested documents | `SuggestResponse` |
 | [Relevance](#relevance) | Configuration → Relevance | Searched fields, their priority and typo tolerance | Hits and their order in `BrowseResponse::getHits()` |
 
+{: .note }
+Everything on this page can also be configured by code, see [Portal API](portal-api).
+
 {: .important }
 Configure the portal after the first sync. It can only offer fields that already exist in your documents. Every page
 has its own **Save** button, changes are not applied before you save.

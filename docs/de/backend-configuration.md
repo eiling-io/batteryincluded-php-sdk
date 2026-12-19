@@ -22,6 +22,9 @@ speisen und wie relevant jedes Feld für die Suche ist.
 | [Suggest](#suggest) | Configuration → Suggest | Felder für Vervollständigungen und vorgeschlagene Dokumente | `SuggestResponse` |
 | [Relevanz](#relevance) | Configuration → Relevance | Durchsuchte Felder, ihre Priorität und Tippfehlertoleranz | Treffer und ihre Reihenfolge in `BrowseResponse::getHits()` |
 
+{: .hinweis }
+Alles auf dieser Seite lässt sich auch per Code konfigurieren, siehe [Portal-API](portal-api).
+
 {: .wichtig }
 Konfiguriere das Portal nach dem ersten Sync. Es kann nur Felder anbieten, die in deinen Dokumenten schon existieren.
 Jede Seite hat einen eigenen **Save**-Button, Änderungen greifen erst nach dem Speichern.

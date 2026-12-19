@@ -19,6 +19,14 @@ Install the SDK with [Composer](https://getcomposer.org):
 composer require batteryincluded/batteryincluded-php-sdk
 ```
 
+{: .note }
+Version 1.0, which this documentation describes, is available as release candidate. Without a stability flag Composer
+installs 0.7, so request the release candidate explicitly:
+
+```bash
+composer require "batteryincluded/batteryincluded-php-sdk:^1.0@RC"
+```
+
 The SDK has no runtime dependencies besides the `curl` and `mbstring` extensions. On PHP < 8.4 it ships a
 polyfill for `mb_trim()`, which is loaded automatically by Composer.
 
@@ -117,6 +125,9 @@ $result->getFacets();    // filters for the sidebar
 | `Pdp\PdpService` | Document, AI texts, variants and recommendations of a product detail page |
 | `Presets\PresetsService` | Search presets configured in the backend |
 
+The services of the [portal API](portal-api) (`Portal\SchemaService`, `Portal\ConfigService`, ...) configure the
+collection. They use the `PortalClient` instead of the `ApiClient`.
+
 ## Responses
 
 Every response extends `Service\Response`:
@@ -183,3 +194,6 @@ final class LoggingHttpClient implements HttpClientInterface
 
 $apiClient = new ApiClient(new LoggingHttpClient(new CurlHttpClient(), $logger), $baseUrl, $collection, $apiKey);
 ```
+
+A transport of your own has to support the methods `GET`, `POST`, `PATCH`, `DELETE` and, for the
+[portal API](portal-api), `PUT`.
