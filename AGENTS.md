@@ -22,6 +22,7 @@ Package: `batteryincluded/batteryincluded-php-sdk`. Docs: https://sdk.batteryinc
 | `src/Shop/` | `BrowseService`, `BrowseSearchStruct`, `BrowseResponse`, facet DTOs, extensions |
 | `src/Suggest/`, `src/SimilarSearch/`, `src/Highlights/` | Suggestions |
 | `src/Recommendations/`, `src/CartRecommendations/`, `src/Presets/` | Recommendations, presets |
+| `src/Pdp/` | Product detail page: `PdpService`, `PdpStruct`, `PdpResponse` (document, AI texts, variants, recommendations) |
 | `src/I18n/I18nResolver.php` | Resolves `_<TYPE>_i18n` nodes into `_<TYPE>` |
 | `src/Availability/AvailabilityResolver.php`, `src/Dto/AbstractAvailabilityDto.php` | `_<TYPE>_availability` per country or sales channel |
 | `src/Polyfill/mbstring.php` | `mb_trim()` for PHP < 8.4, autoloaded via `composer.json` `files` |
@@ -83,6 +84,10 @@ Do not move the secrets back to repository secrets.
   (`NetworkException`) and unencodable documents (`InvalidDocumentException`) throw.
 - `BrowseResponse::getFacets()` skips facets of other locales (`_PRODUCT_i18n.<locale>.*`) and detects the category
   tree (`_<TYPE>_i18n.categories` before `_<TYPE>.categories`) unless a field is passed.
+- `GET documents/pdp` (`PdpService`): `include` selects the blocks `variants` and `recommendations` (missing = all,
+  empty value = none, so `include=` is sent on purpose), unknown ids answer 404 and a missing id 400, both as html.
+  Without `v[locale]` the document carries all locales in `_<TYPE>_i18n`, the availability node is always resolved.
+  `ai.catcher` and `ai.pick` are `null` until BatteryIncluded has activated the AI texts for the collection.
 - Filters, suggest fields and relevance are configured in the BatteryIncluded portal, not in the SDK
   (see `docs/backend-configuration.md`).
 

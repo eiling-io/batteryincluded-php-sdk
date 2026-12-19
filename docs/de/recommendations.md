@@ -26,6 +26,9 @@ $recommendations['also'];      // customers also viewed / bought
 $recommendations['together'];  // frequently bought together
 ```
 
+Brauchst du auch das Produkt selbst, seine Varianten oder die KI-Texte, liefert der
+[`PdpService`](product-detail-page) sie zusammen mit den Empfehlungen in einem Request.
+
 Übergib den Identifier deines Produkts (`1002`), das SDK ergänzt das Typ-Präfix. Für andere Typen nutzt du das zweite
 Argument, zum Beispiel `recommendByIdentifier('1', 'BLOG')`.
 

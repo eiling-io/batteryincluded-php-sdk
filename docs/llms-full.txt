@@ -261,6 +261,30 @@ Further services: `SimilarSearchService::search($query, $locale)`, `HighlightsSe
 grouped in `related`, `also`, `together`; with a locale/scope the translations and availability are merged into the
 documents).
 
+Product detail page in one request (document, AI texts, variants of the product group, recommendations):
+
+```php
+use BatteryIncludedSdk\Pdp\PdpService;
+use BatteryIncludedSdk\Pdp\PdpStruct;
+
+$struct = (new PdpStruct('1002'))          // identifier, optional second argument is the type
+    ->setLocale($language)                 // v[locale], translations merged into the documents
+    ->setAvailability($country)            // v[availability], optional
+    ->setInclude([PdpStruct::INCLUDE_VARIANTS]); // optional: null = all blocks (default), [] = document and ai only
+
+$response = (new PdpService($apiClient))->load($struct);
+
+$response->getDocument();          // [] for an unknown id (HTTP 404, check isSuccessful())
+$response->getCatcher();           // AI selling phrase or null
+$response->getPick();              // ['name' => 'bestseller', 'category' => '...'] or null
+$response->getVariants();          // [['id', 'active', 'label', 'document'], ...]
+$response->getRecommendations();   // ['related' => [], 'also' => [], 'together' => []], entries with document and score
+```
+
+Recommendations take most of the response time: request `INCLUDE_RECOMMENDATIONS` separately for a fast first render.
+The AI texts are `null` until BatteryIncluded has activated them for the collection. `addFilter()` works like in
+browse and also limits the variants.
+
 ## 9. Verify
 
 1. Sync a few products and check `success` in the response.

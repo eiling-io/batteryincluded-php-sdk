@@ -42,6 +42,9 @@ All notable changes of the SDK. The project follows [semantic versioning](https:
 - `CurlHttpClient` timeouts and compressed responses, a `User-Agent` on every request: the one of the visitor
   (`$_SERVER['HTTP_USER_AGENT']` or `ApiClient::setUserAgent()`), otherwise the SDK and PHP version. The header
   `X-BI-SDK` always carries the SDK and PHP version.
+- Product detail page: `Pdp\PdpService::load()` with a `PdpStruct` returns the document, the AI texts
+  (`getCatcher()`, `getPick()`), the variants of the product group and the recommendations in one request. The blocks
+  `variants` and `recommendations` are selected with `setInclude()`.
 - Documentation at https://sdk.batteryincluded.eiling.io/ in English and German, `docs/llms-full.txt` for coding agents.
 
 ### Fixed

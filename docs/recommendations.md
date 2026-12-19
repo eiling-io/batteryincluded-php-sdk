@@ -26,6 +26,9 @@ $recommendations['also'];      // customers also viewed / bought
 $recommendations['together'];  // frequently bought together
 ```
 
+If you also need the product itself, its variants or the AI texts, the [`PdpService`](product-detail-page) delivers
+them together with the recommendations in one request.
+
 Pass the identifier of your product (`1002`), the SDK adds the type prefix. For other types use the second argument,
 e.g. `recommendByIdentifier('1', 'BLOG')`.
 
