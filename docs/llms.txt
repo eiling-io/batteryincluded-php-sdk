@@ -16,6 +16,7 @@ read [llms-full.txt](https://sdk.batteryincluded.eiling.io/llms-full.txt).
 - [Search & filters](https://raw.githubusercontent.com/eiling-io/batteryincluded-php-sdk/main/docs/search.md): browse, filters, sorting, pagination, facets, extensions
 - [Suggestions](https://raw.githubusercontent.com/eiling-io/batteryincluded-php-sdk/main/docs/suggestions.md): suggest, similar searches, highlights
 - [Recommendations](https://raw.githubusercontent.com/eiling-io/batteryincluded-php-sdk/main/docs/recommendations.md): product and cart recommendations, presets
+- [Product detail page](https://raw.githubusercontent.com/eiling-io/batteryincluded-php-sdk/main/docs/product-detail-page.md): document, AI texts, variants and recommendations in one request
 
 ## Examples
 

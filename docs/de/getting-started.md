@@ -118,6 +118,7 @@ $result->getFacets();    // filters for the sidebar
 | `Highlights\HighlightsService` | Beliebte Suchen und Suchvorschläge |
 | `Recommendations\RecommendationsService` | Empfehlungen zu einem Produkt |
 | `CartRecommendations\CartRecommendationsService` | Empfehlungen zu einem Warenkorb |
+| `Pdp\PdpService` | Dokument, KI-Texte, Varianten und Empfehlungen einer Produktdetailseite |
 | `Presets\PresetsService` | Im Backend konfigurierte Such-Presets |
 
 ## Antworten {#responses}

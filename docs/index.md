@@ -42,6 +42,7 @@ foreach ($result->getHits() as $hit) {
 | [Search & filters](search) | `BrowseService`, `BrowseSearchStruct`, `BrowseResponse`, facets, extensions |
 | [Suggestions](suggestions) | `SuggestService`, `SimilarSearchService`, `HighlightsService` |
 | [Recommendations](recommendations) | `RecommendationsService`, `CartRecommendationsService`, `PresetsService` |
+| [Product detail page](product-detail-page) | `PdpService`, `PdpStruct`, `PdpResponse`: document, AI texts, variants, recommendations |
 | [Demo shop](demo-shop) | A complete storefront built with the SDK |
 | [Development](development) | Tests, code style, static analysis |
 

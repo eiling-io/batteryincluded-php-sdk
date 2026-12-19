@@ -91,6 +91,9 @@ $searchStruct->setPerPage(1);
 $document = (new BrowseService($apiClient))->browse($searchStruct)->getHits()[0]['document'] ?? null;
 ```
 
+Für eine Produktdetailseite ist der [`PdpService`](product-detail-page) die bessere Wahl: Er liefert das Dokument
+zusammen mit seinen Varianten, Empfehlungen und KI-Texten.
+
 ## Sortierung {#sorting}
 
 ```php
