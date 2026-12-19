@@ -21,6 +21,13 @@ The SDK requires a PHP version of 8.2 or higher. The recommended way to install 
 composer require batteryincluded/batteryincluded-php-sdk
 ```
 
+Version 1.0 is available as release candidate. Composer installs 0.7 with the command above, request the release
+candidate explicitly:
+
+```bash
+composer require "batteryincluded/batteryincluded-php-sdk:^1.0@RC"
+```
+
 ### Usage
 You can find for every implemented api action an example file in the examples directory.
 

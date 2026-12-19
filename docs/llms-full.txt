@@ -16,6 +16,12 @@
 composer require batteryincluded/batteryincluded-php-sdk
 ```
 
+This guide describes version 1.0. While it is a release candidate, the command above installs 0.7, use:
+
+```bash
+composer require "batteryincluded/batteryincluded-php-sdk:^1.0@RC"
+```
+
 Requirements: PHP 8.2+, extensions `curl` and `mbstring`. No further dependencies.
 
 ## 2. Create the client

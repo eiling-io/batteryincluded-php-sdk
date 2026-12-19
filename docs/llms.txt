@@ -3,8 +3,9 @@
 > Official PHP SDK for BatteryIncluded: sync products and content to a BatteryIncluded collection and build search
 > result pages, filters, search-as-you-type suggestions and recommendations in PHP 8.2+.
 
-Install with `composer require batteryincluded/batteryincluded-php-sdk`. For a complete integration guide in one file
-read [llms-full.txt](https://sdk.batteryincluded.eiling.io/llms-full.txt).
+Install with `composer require "batteryincluded/batteryincluded-php-sdk:^1.0@RC"` (1.0 is a release candidate, without
+the flag Composer installs 0.7). For a complete integration guide in one file read
+[llms-full.txt](https://sdk.batteryincluded.eiling.io/llms-full.txt).
 
 ## Docs
 

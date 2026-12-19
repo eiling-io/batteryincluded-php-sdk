@@ -19,6 +19,14 @@ Install the SDK with [Composer](https://getcomposer.org):
 composer require batteryincluded/batteryincluded-php-sdk
 ```
 
+{: .note }
+Version 1.0, which this documentation describes, is available as release candidate. Without a stability flag Composer
+installs 0.7, so request the release candidate explicitly:
+
+```bash
+composer require "batteryincluded/batteryincluded-php-sdk:^1.0@RC"
+```
+
 The SDK has no runtime dependencies besides the `curl` and `mbstring` extensions. On PHP < 8.4 it ships a
 polyfill for `mb_trim()`, which is loaded automatically by Composer.
 
