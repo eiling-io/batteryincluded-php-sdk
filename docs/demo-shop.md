@@ -33,13 +33,11 @@ ddev start
 ddev composer install
 ```
 
-Create `examples/credentials.php` (it is ignored by git) with your collection and API key:
+Copy `examples/credentials.dist.php` to `examples/credentials.php` (the copy is ignored by git) and enter your
+collection and API key, the collection keeps the prefix `customer.`:
 
-```php
-<?php
-
-$collection = 'customer.my-shop';   // keep the prefix "customer."
-$apiKey = 'your-api-key';
+```bash
+cp examples/credentials.dist.php examples/credentials.php
 ```
 
 Then open `https://batteryincluded-php-sdk.ddev.site`.

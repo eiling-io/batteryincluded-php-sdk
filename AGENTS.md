@@ -127,4 +127,5 @@ Do not move the secrets back to repository secrets.
   `APIKEY` environment variables and **overwrite its documents**. Use a dedicated test collection.
 - `tests/sync-demo-data.php` (run as last step of the CI job `tests (live api)`) and
   `examples/sync/sync_full_product_and_blogs.php` run a full import: all other documents of the collection are deleted.
-- Never commit credentials: `examples/credentials.php` and `phpunit.xml` stay without real keys.
+- Never commit credentials: `examples/credentials.php` is ignored by git (template: `examples/credentials.dist.php`,
+  which stays without a key), `phpunit.xml` stays without real keys.
