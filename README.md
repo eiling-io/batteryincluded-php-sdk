@@ -273,4 +273,4 @@ Translated values are filtered and sorted without the locale, the gateway adds i
 
 ## Community
 
-Join our community on [Discord](https://discord.gg/fAbqNjwG) to ask questions, give feedback, or connect with other developers.
+Join our community on [Discord](https://discord.gg/J9A7GfbRT8) to ask questions, give feedback, or connect with other developers.
